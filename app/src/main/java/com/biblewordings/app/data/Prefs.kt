@@ -26,6 +26,7 @@ data class Settings(
     val readBook: Int = 43,       // last read position (John 1 by default)
     val readChapter: Int = 1,
     val readerFontSp: Int = 18,
+    val readerTheme: Int = 0,      // 0 paper, 1 sepia, 2 night
 ) {
     /** Bible translation for the current app language. */
     val bible: Translation get() = if (lang == Lang.TA) tamilBible else Translation.KJV
@@ -47,6 +48,7 @@ class Prefs(private val context: Context) {
         val TA_BIBLE = stringPreferencesKey("ta_bible")
         val READ_POS = stringPreferencesKey("read_pos")
         val READER_FONT = intPreferencesKey("reader_font")
+        val READER_THEME = intPreferencesKey("reader_theme")
     }
 
     val settings: Flow<Settings> = context.dataStore.data.map { p -> p.toSettings() }
@@ -71,6 +73,7 @@ class Prefs(private val context: Context) {
         readBook = this[K.READ_POS]?.substringBefore(':')?.toIntOrNull()?.coerceIn(1, 66) ?: 43,
         readChapter = this[K.READ_POS]?.substringAfter(':')?.toIntOrNull()?.coerceAtLeast(1) ?: 1,
         readerFontSp = this[K.READER_FONT] ?: 18,
+        readerTheme = this[K.READER_THEME] ?: 0,
     )
 
     suspend fun setLang(lang: Lang) = context.dataStore.edit { it[K.LANG] = if (lang == Lang.TA) "ta" else "en" }
@@ -95,6 +98,8 @@ class Prefs(private val context: Context) {
     suspend fun setTamilBible(t: Translation) = context.dataStore.edit { it[K.TA_BIBLE] = t.code }
     suspend fun setReadPos(book: Int, chapter: Int) = context.dataStore.edit { it[K.READ_POS] = "$book:$chapter" }
     suspend fun setReaderFont(sp: Int) = context.dataStore.edit { it[K.READER_FONT] = sp.coerceIn(14, 30) }
+
+    suspend fun setReaderTheme(t: Int) = context.dataStore.edit { it[K.READER_THEME] = t.mod(3) }
 
     suspend fun saveProfile(p: Profile) = context.dataStore.edit {
         it[K.P_NAME] = p.name.trim()

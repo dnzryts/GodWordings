@@ -37,6 +37,8 @@ class AppState(private val context: Context, private val scope: CoroutineScope) 
     fun setReadPos(book: Int, chapter: Int) = scope.launch { prefs.setReadPos(book, chapter) }
     fun setReaderFont(sp: Int) = scope.launch { prefs.setReaderFont(sp) }
 
+    fun setReaderTheme(t: Int) = scope.launch { prefs.setReaderTheme(t) }
+
     fun saveNote(n: Note) = scope.launch { notes.upsert(n) }
     fun deleteNote(id: Long) = scope.launch { notes.delete(id) }
 }

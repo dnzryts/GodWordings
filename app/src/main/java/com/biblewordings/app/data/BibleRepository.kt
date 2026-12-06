@@ -35,6 +35,16 @@ class BibleRepository private constructor(private val context: Context) {
 
     fun book(n: Int) = books[n - 1]
 
+    /** Every chapter of the Bible in order (1,189 pages for the swipe reader). */
+    val pages: List<Pair<Int, Int>> = books.flatMap { b -> (1..b.chapters).map { b.n to it } }
+    private val pageStart: IntArray = run {
+        val a = IntArray(67); var acc = 0
+        books.forEach { a[it.n] = acc; acc += it.chapters }
+        a
+    }
+    fun pageOf(book: Int, chapter: Int): Int =
+        pageStart[book.coerceIn(1, 66)] + (chapter.coerceIn(1, book(book.coerceIn(1, 66)).chapters) - 1)
+
     /** Small cache of recently opened books (a Tamil book can be ~700 KB of JSON). */
     private val cache = object : LinkedHashMap<String, List<List<String>>>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<List<String>>>) = size > 6

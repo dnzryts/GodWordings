@@ -63,6 +63,7 @@ fun AppRoot(initialTab: Int) {
     var learnVerseId by rememberSaveable { mutableStateOf<Int?>(null) }
     var editing by remember { mutableStateOf<Note?>(null) }
     var bibleTarget by remember { mutableStateOf<BibleTarget?>(null) }
+    var readingMode by rememberSaveable { mutableStateOf(false) }
 
     CompositionLocalProvider(LocalLang provides settings.lang) {
         // ---- full-screen pages on top of the tabs ----
@@ -102,9 +103,10 @@ fun AppRoot(initialTab: Int) {
             tr("Bible Wordings", "வேத வசனங்கள்"), tr("Holy Bible", "பரிசுத்த வேதாகமம்"),
             tr("Bible Stories", "வேதாகமக் கதைகள்"), tr("Prayer", "ஜெபம்"), tr("My Notes", "என் குறிப்புகள்"),
         )
+        val fullScreen = readingMode && tab == Tabs.BIBLE
         Scaffold(
             topBar = {
-                CenterAlignedTopAppBar(
+                if (!fullScreen) CenterAlignedTopAppBar(
                     title = { Text(titles[tab], fontWeight = FontWeight.Bold) },
                     navigationIcon = {
                         TextButton(onClick = { state.setLang(if (settings.lang == Lang.EN) Lang.TA else Lang.EN) }) {
@@ -117,7 +119,7 @@ fun AppRoot(initialTab: Int) {
                 )
             },
             bottomBar = {
-                NavigationBar {
+                if (!fullScreen) NavigationBar {
                     val items = listOf(
                         Icons.Filled.Today to tr("Today", "இன்று"),
                         Icons.AutoMirrored.Filled.MenuBook to tr("Bible", "வேதாகமம்"),
@@ -134,7 +136,7 @@ fun AppRoot(initialTab: Int) {
                 }
             },
         ) { pad ->
-            Box(Modifier.padding(pad).fillMaxSize()) {
+            Box(Modifier.padding(if (fullScreen) androidx.compose.foundation.layout.PaddingValues(0.dp) else pad).fillMaxSize()) {
                 when (tab) {
                     Tabs.TODAY -> TodayScreen(state, settings,
                         onLearn = { learnVerseId = null; sub = SUB_LEARN },
@@ -142,7 +144,8 @@ fun AppRoot(initialTab: Int) {
                         onVerses = { sub = SUB_VERSES },
                         onStory = { openStoryId = it },
                         onBible = { tab = Tabs.BIBLE })
-                    Tabs.BIBLE -> BibleScreen(state, settings, bibleTarget) { bibleTarget = null }
+                    Tabs.BIBLE -> BibleScreen(state, settings, bibleTarget, { bibleTarget = null },
+                        immersive = readingMode, onImmersive = { readingMode = it })
                     Tabs.STORIES -> StoriesScreen(state, settings) { openStoryId = it }
                     Tabs.PRAY -> PrayScreen(state, settings)
                     Tabs.NOTES -> NotesScreen(state, settings) { editing = it }
