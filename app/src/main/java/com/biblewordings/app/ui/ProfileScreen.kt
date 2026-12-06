@@ -97,7 +97,7 @@ fun ProfileScreen(state: AppState, s: Settings, onClose: () -> Unit) {
         ) {
             // Avatar + stats
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(64.dp).background(Purple, CircleShape), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(64.dp).background(BrandBlue, CircleShape), contentAlignment = Alignment.Center) {
                     Text(p.name.trim().take(1).uppercase().ifBlank { "🙏" }, color = Color.White, fontSize = 26.sp)
                 }
                 Spacer(Modifier.width(14.dp))

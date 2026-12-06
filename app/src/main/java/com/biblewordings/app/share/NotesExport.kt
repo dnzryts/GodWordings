@@ -53,7 +53,7 @@ object NotesExport {
     suspend fun pdf(context: Context, notes: List<Note>, type: NoteType, lang: Lang): Uri = withContext(Dispatchers.IO) {
         val pageW = 595; val pageH = 842; val margin = 48f; val width = (pageW - 2 * margin).toInt()
         val doc = PdfDocument()
-        val head = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 13f; typeface = Typeface.DEFAULT_BOLD; color = Color.rgb(91, 58, 140) }
+        val head = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 13f; typeface = Typeface.DEFAULT_BOLD; color = Color.rgb(27, 111, 168) }
         val body = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 10.5f; color = Color.rgb(30, 30, 30) }
         val big = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 20f; typeface = Typeface.DEFAULT_BOLD; color = Color.rgb(30, 30, 30) }
 

@@ -60,7 +60,7 @@ fun IntroAnimation(onDone: () -> Unit) {
     Box(
         Modifier.fillMaxSize()
             .graphicsLayer { alpha = 1f - fade }
-            .background(Brush.verticalGradient(listOf(Color(0xFF2A1745), Color(0xFF5B3A8C), Color(0xFF3B2A6E))))
+            .background(Brush.verticalGradient(listOf(Color(0xFF0F3F60), Color(0xFF2E86C1), Color(0xFF1B5E8C))))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDone() },
     ) {
         Canvas(Modifier.fillMaxSize()) { drawIntro(t) }

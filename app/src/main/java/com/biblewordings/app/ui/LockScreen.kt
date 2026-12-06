@@ -33,7 +33,7 @@ fun LockScreen(lang: Lang, autoPrompt: Boolean, onUnlock: () -> Unit) {
     LaunchedEffect(autoPrompt) { if (autoPrompt) onUnlock() }
     Column(
         Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF2A1745), Color(0xFF5B3A8C))))
+            .background(Brush.verticalGradient(listOf(Color(0xFF0F3F60), Color(0xFF2E86C1))))
             .padding(32.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -45,7 +45,7 @@ fun LockScreen(lang: Lang, autoPrompt: Boolean, onUnlock: () -> Unit) {
         Spacer(Modifier.height(40.dp))
         Button(
             onClick = onUnlock,
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD54F), contentColor = Color(0xFF2A1745)),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD54F), contentColor = Color(0xFF0F3F60)),
         ) {
             Icon(Icons.Filled.Fingerprint, null, Modifier.size(22.dp))
             Text("  " + if (ta) "திற" else "Unlock", fontWeight = FontWeight.Bold)

@@ -9,20 +9,20 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.biblewordings.app.data.Lang
 
-val Purple = Color(0xFF5B3A8C)
-val PurpleLight = Color(0xFFEDE4F7)
+val BrandBlue = Color(0xFF1B6FA8)
+val BrandBlueLight = Color(0xFFDDEFFC)
 val Gold = Color(0xFFE0A526)
 
 private val Light = lightColorScheme(
-    primary = Purple, onPrimary = Color.White,
-    primaryContainer = PurpleLight, onPrimaryContainer = Color(0xFF2A1745),
+    primary = BrandBlue, onPrimary = Color.White,
+    primaryContainer = BrandBlueLight, onPrimaryContainer = Color(0xFF0F3F60),
     secondary = Gold, onSecondary = Color(0xFF2A1A00),
     secondaryContainer = Color(0xFFFFF0CC), onSecondaryContainer = Color(0xFF3A2800),
-    background = Color(0xFFFCFAFF), surface = Color(0xFFFCFAFF),
+    background = Color(0xFFF8FCFF), surface = Color(0xFFF8FCFF),
 )
 private val Dark = darkColorScheme(
-    primary = Color(0xFFD3BBFF), onPrimary = Color(0xFF3B2069),
-    primaryContainer = Color(0xFF4A2F78), onPrimaryContainer = PurpleLight,
+    primary = Color(0xFF9FD3F5), onPrimary = Color(0xFF06324D),
+    primaryContainer = Color(0xFF1B5E8C), onPrimaryContainer = BrandBlueLight,
     secondary = Color(0xFFF5C55A), onSecondary = Color(0xFF3A2800),
 )
 

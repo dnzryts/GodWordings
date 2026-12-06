@@ -224,9 +224,9 @@ private fun TranslationPicker(state: AppState, s: Settings) {
 private data class PaperTheme(val bg: Color, val text: Color, val sub: Color, val accent: Color, val selected: Color, val mark: Color)
 
 private val PAPER = listOf(
-    PaperTheme(Color(0xFFFFFDF8), Color(0xFF1F1B16), Color(0xFF6B6359), Color(0xFF5B3A8C), Color(0xFFEDE4F7), Color(0xFFFFF0CC)),
+    PaperTheme(Color(0xFFFFFDF8), Color(0xFF1F1B16), Color(0xFF6B6359), Color(0xFF1B6FA8), Color(0xFFDDEFFC), Color(0xFFFFF0CC)),
     PaperTheme(Color(0xFFF4ECD8), Color(0xFF433422), Color(0xFF7A6A55), Color(0xFF8B5A2B), Color(0xFFE8D9B8), Color(0xFFEBD9A8)),
-    PaperTheme(Color(0xFF141414), Color(0xFFD9D4CA), Color(0xFF8E887E), Color(0xFFD3BBFF), Color(0xFF2E2540), Color(0xFF3A3220)),
+    PaperTheme(Color(0xFF141414), Color(0xFFD9D4CA), Color(0xFF8E887E), Color(0xFF9FD3F5), Color(0xFF1A3446), Color(0xFF3A3220)),
 )
 
 private fun Context.findActivity(): Activity? {
