@@ -1,5 +1,7 @@
 package com.biblewordings.app.ui
 
+import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.unit.sp
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -98,6 +100,18 @@ fun AppRoot(initialTab: Int) {
 
         // Registered before the tab content so the Bible tab's own back handling wins.
         BackHandler(enabled = tab != Tabs.TODAY) { tab = Tabs.TODAY }
+        var askExit by remember { mutableStateOf(false) }
+        BackHandler(enabled = tab == Tabs.TODAY) { askExit = true }
+        if (askExit) {
+            AlertDialog(
+                onDismissRequest = { askExit = false },
+                icon = { Text("✝", fontSize = 28.sp) },
+                title = { Text(tr("Exit Bible Wordings?", "Bible Wordings-ஐ விட்டு வெளியேறவா?")) },
+                text = { Text(tr("May God bless your day. 🙏", "தேவன் உங்கள் நாளை ஆசீர்வதிப்பாராக. 🙏")) },
+                confirmButton = { TextButton(onClick = { askExit = false; (ctx as? android.app.Activity)?.finish() }) { Text(tr("Exit", "வெளியேறு")) } },
+                dismissButton = { TextButton(onClick = { askExit = false }) { Text(tr("Stay", "இங்கேயே இரு")) } },
+            )
+        }
 
         val titles = listOf(
             tr("Bible Wordings", "வேத வசனங்கள்"), tr("Holy Bible", "பரிசுத்த வேதாகமம்"),

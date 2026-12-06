@@ -1,5 +1,6 @@
 package com.biblewordings.app.ui
 
+import androidx.biometric.BiometricManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -174,6 +175,23 @@ fun ProfileScreen(state: AppState, s: Settings, onClose: () -> Unit) {
                     }
                 }
             }
+            HorizontalDivider()
+            SectionTitle(tr("Privacy", "தனியுரிமை"))
+            val canLock = remember {
+                BiometricManager.from(ctx).canAuthenticate(
+                    BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                ) == BiometricManager.BIOMETRIC_SUCCESS
+            }
+            SettingSwitch(tr("App lock (fingerprint)", "செயலிப் பூட்டு (கைரேகை)"), s.lockEnabled) { on ->
+                if (on && !canLock) {
+                    Toast.makeText(ctx, tr0(s, "Set up a fingerprint or screen lock in your phone's Settings first.",
+                        "முதலில் ஃபோன் அமைப்புகளில் கைரேகை அல்லது திரைப் பூட்டை அமைக்கவும்."), Toast.LENGTH_LONG).show()
+                } else state.setLock(on)
+            }
+            Text(tr("Asks for your fingerprint (or phone PIN/pattern) when the app opens and after a minute away.",
+                    "செயலியைத் திறக்கும்போதும், ஒரு நிமிடம் கழித்துத் திரும்பும்போதும் கைரேகை (அல்லது PIN/பேட்டர்ன்) கேட்கும்."),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
             HorizontalDivider()
             SectionTitle(tr("Backup & restore", "காப்புப் பிரதி & மீட்டமைப்பு"))
             Text(tr("Saves your profile, settings, sermon notes, prayer requests, highlights, reading plans and streak to one file. Choose Google Drive or Downloads to keep it safe.",
