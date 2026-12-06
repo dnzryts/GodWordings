@@ -39,8 +39,8 @@ fun SceneBackground(scene: Scene, modifier: Modifier = Modifier, dim: Boolean = 
     }
 }
 
-private fun DrawScope.sky(vararg colors: Color) =
-    drawRect(Brush.verticalGradient(colors.toList()))
+private fun DrawScope.sky(colors: List<Color>) =
+    drawRect(Brush.verticalGradient(colors))
 
 private fun DrawScope.rays(center: Offset, color: Color) {
     val r = size.maxDimension
@@ -73,7 +73,7 @@ private fun DrawScope.hill(baseY: Float, amp: Float, freq: Float, phase: Float, 
 }
 
 private fun DrawScope.sunrise() {
-    sky(Color(0xFF3B2A6E), Color(0xFFE86F5A), Color(0xFFFFC46B))
+    sky(listOf(Color(0xFF3B2A6E), Color(0xFFE86F5A), Color(0xFFFFC46B)))
     val sun = Offset(size.width * 0.5f, size.height * 0.72f)
     rays(sun, Color.White.copy(alpha = 0.08f))
     drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF3C4), Color(0x00FFE29A)), sun, size.width * 0.45f), size.width * 0.45f, sun)
@@ -83,7 +83,7 @@ private fun DrawScope.sunrise() {
 }
 
 private fun DrawScope.mountains() {
-    sky(Color(0xFF1F4E79), Color(0xFF6FA8DC), Color(0xFFD9ECF7))
+    sky(listOf(Color(0xFF1F4E79), Color(0xFF6FA8DC), Color(0xFFD9ECF7)))
     fun peak(x: Float, top: Float, w: Float, c: Color, snow: Boolean) {
         val p = Path().apply {
             moveTo(x - w, size.height); lineTo(x, top); lineTo(x + w, size.height); close()
@@ -105,7 +105,7 @@ private fun DrawScope.mountains() {
 }
 
 private fun DrawScope.sea() {
-    sky(Color(0xFF0E3B5C), Color(0xFF4F9BC7), Color(0xFFBFE3F2))
+    sky(listOf(Color(0xFF0E3B5C), Color(0xFF4F9BC7), Color(0xFFBFE3F2)))
     drawCircle(Color(0xFFFFF4D6).copy(alpha = 0.9f), size.width * 0.08f, Offset(size.width * 0.3f, size.height * 0.42f))
     val colors = listOf(Color(0xFF2B7DA8), Color(0xFF1F6690), Color(0xFF154D70), Color(0xFF0E3550))
     colors.forEachIndexed { i, c ->
@@ -114,7 +114,7 @@ private fun DrawScope.sea() {
 }
 
 private fun DrawScope.night() {
-    sky(Color(0xFF05081C), Color(0xFF1B2152), Color(0xFF3A3F7A))
+    sky(listOf(Color(0xFF05081C), Color(0xFF1B2152), Color(0xFF3A3F7A)))
     val rnd = Random(7)
     repeat(90) {
         val o = Offset(rnd.nextFloat() * size.width, rnd.nextFloat() * size.height * 0.7f)
@@ -127,7 +127,7 @@ private fun DrawScope.night() {
 }
 
 private fun DrawScope.meadow() {
-    sky(Color(0xFF7EC8E3), Color(0xFFBEE6F5), Color(0xFFF3FBFF))
+    sky(listOf(Color(0xFF7EC8E3), Color(0xFFBEE6F5), Color(0xFFF3FBFF)))
     val sun = Offset(size.width * 0.18f, size.height * 0.2f)
     drawCircle(Color(0xFFFFE27A), size.width * 0.08f, sun)
     hill(size.height * 0.70f, size.height * 0.06f, 2f, 0.8f, Color(0xFF8BC34A))
