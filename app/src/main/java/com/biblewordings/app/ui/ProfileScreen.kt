@@ -127,6 +127,24 @@ fun ProfileScreen(state: AppState, s: Settings, onClose: () -> Unit) {
             }
             Text(tr("Prayer reminder times are set in the Pray tab.", "ஜெப நினைவூட்டல் நேரங்களை ‘ஜெபம்’ பகுதியில் அமைக்கலாம்."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            HorizontalDivider()
+            SectionTitle(tr("About", "பற்றி"))
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(tr("Bible Wordings", "வேத வசனங்கள்"), fontWeight = FontWeight.Bold)
+                    Text(tr("Version", "பதிப்பு") + " " + appVersion(ctx), style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(8.dp))
+                    Text(tr("Developed by", "உருவாக்கியவர்") + " " + com.biblewordings.app.AppInfo.DEVELOPER_NAME,
+                        fontWeight = FontWeight.Medium)
+                    if (com.biblewordings.app.AppInfo.DEVELOPER_EMAIL.isNotBlank()) {
+                        TextButton(onClick = {
+                            ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO,
+                                android.net.Uri.parse("mailto:" + com.biblewordings.app.AppInfo.DEVELOPER_EMAIL))
+                                .putExtra(android.content.Intent.EXTRA_SUBJECT, "Bible Wordings feedback"))
+                        }) { Text("✉ " + com.biblewordings.app.AppInfo.DEVELOPER_EMAIL) }
+                    }
+                }
+            }
             Spacer(Modifier.height(16.dp))
             Text(
                 tr("Scripture: English — King James Version (public domain). Tamil — Bible Society of India Union Version.",
@@ -152,3 +170,7 @@ private fun SettingSwitch(label: String, checked: Boolean, onChange: (Boolean) -
         Switch(checked, onChange)
     }
 }
+
+private fun appVersion(ctx: android.content.Context): String = runCatching {
+    ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: ""
+}.getOrDefault("")

@@ -21,22 +21,50 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Build debug APK
-        run: ./gradlew assembleDebug --stacktrace
+      - name: Decode signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "SIGNING_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "SIGNED=release" >> "$GITHUB_ENV"
+          else
+            echo "::warning::KEYSTORE_BASE64 secret not set - building with the debug key"
+            echo "SIGNED=debug" >> "$GITHUB_ENV"
+          fi
 
-      - name: Rename APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk GodWordings-${{ github.run_number }}.apk
+      - name: Build release APK and App Bundle
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: ./gradlew assembleRelease bundleRelease --stacktrace
 
-      - name: Upload APK artifact
+      - name: Collect outputs
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk GodWordings-${{ github.run_number }}.apk
+          cp app/build/outputs/bundle/release/app-release.aab GodWordings-${{ github.run_number }}.aab
+          rm -f "$RUNNER_TEMP/release.jks"
+
+      - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: GodWordings-apk
-          path: GodWordings-${{ github.run_number }}.apk
+          name: GodWordings-${{ github.run_number }}
+          path: |
+            GodWordings-${{ github.run_number }}.apk
+            GodWordings-${{ github.run_number }}.aab
 
-      - name: Publish release with APK
+      - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: GodWordings build ${{ github.run_number }}
-          body: Debug-signed APK built from ${{ github.sha }}. Download and install on Android 8.0+.
-          files: GodWordings-${{ github.run_number }}.apk
+          name: GodWordings 1.0.${{ github.run_number }}
+          body: |
+            Developer: Dinesh Kumar
+            Signed with the ${{ env.SIGNED }} key. Built from ${{ github.sha }}.
+            - `.apk` — install directly on Android 8.0+
+            - `.aab` — upload to Google Play Console
+          files: |
+            GodWordings-${{ github.run_number }}.apk
+            GodWordings-${{ github.run_number }}.aab

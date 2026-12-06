@@ -64,3 +64,16 @@ The backgrounds (sunrise, mountains, sea, night sky, meadow) are drawn in code, 
 Every push to `main` builds the app with GitHub Actions (`.github/workflows/build-apk.yml`).
 Get the APK from the **Releases** page of this repo (or from the workflow run's artifacts).
 On your phone, allow "Install unknown apps" for your browser or file manager, then open the APK.
+
+## Release signing
+
+Release builds are signed with Dinesh Kumar's key. The key is **not** in this repo: GitHub Actions reads it from these repository secrets (Settings → Secrets and variables → Actions):
+
+| Secret | Value |
+|---|---|
+| `KEYSTORE_BASE64` | the `.jks` file, base64-encoded |
+| `KEYSTORE_PASSWORD` | keystore password |
+| `KEY_PASSWORD` | key password (same as keystore password) |
+| `KEY_ALIAS` | `godwordings` |
+
+If the secrets are missing, the build still runs but is signed with a debug key. Keep a backup of the `.jks` file and its password. Without them you can't publish updates to an app that's already installed.
