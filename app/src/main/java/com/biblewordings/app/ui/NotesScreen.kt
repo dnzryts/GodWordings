@@ -1,5 +1,12 @@
 package com.biblewordings.app.ui
 
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.IosShare
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -64,7 +71,15 @@ import java.time.LocalDate
 fun NotesScreen(state: AppState, s: Settings, onEdit: (Note) -> Unit) {
     val notes by state.notes.notes.collectAsState()
     var type by rememberSaveable { mutableStateOf(NoteType.SERMON) }
-    val list = notes.filter { it.type == type }
+    var query by rememberSaveable { mutableStateOf("") }
+    var exportMenu by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val ofType = notes.filter { it.type == type }
+    val q = query.trim()
+    val list = if (q.isEmpty()) ofType else ofType.filter { n ->
+        listOf(n.title, n.body, n.preacher, n.church, n.scripture, n.date).any { it.contains(q, ignoreCase = true) }
+    }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -75,7 +90,36 @@ fun NotesScreen(state: AppState, s: Settings, onEdit: (Note) -> Unit) {
                     SegmentedButton(type == t, { type = t }, SegmentedButtonDefaults.itemShape(i, labels.size)) { Text(l) }
                 }
             }
-            if (list.isEmpty()) {
+            if (ofType.isNotEmpty()) Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    query, { query = it }, Modifier.weight(1f), singleLine = true,
+                    placeholder = { Text(tr("Search notes", "குறிப்புகளில் தேடு")) },
+                    leadingIcon = { Icon(Icons.Filled.Search, null) },
+                    trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, null) } },
+                )
+                Box {
+                    IconButton(onClick = { exportMenu = true }) { Icon(Icons.Filled.IosShare, tr("Export", "ஏற்றுமதி")) }
+                    DropdownMenu(expanded = exportMenu, onDismissRequest = { exportMenu = false }) {
+                        DropdownMenuItem(text = { Text(tr("Export as PDF", "PDF ஆக ஏற்றுமதி")) }, onClick = {
+                            exportMenu = false
+                            scope.launch {
+                                val uri = com.biblewordings.app.share.NotesExport.pdf(ctx, list, type, s.lang)
+                                com.biblewordings.app.share.ShareImage.shareFile(ctx, uri, "application/pdf")
+                            }
+                        })
+                        DropdownMenuItem(text = { Text(tr("Export as text", "உரையாக ஏற்றுமதி")) }, onClick = {
+                            exportMenu = false
+                            scope.launch {
+                                val uri = com.biblewordings.app.share.NotesExport.text(ctx, list, type, s.lang)
+                                com.biblewordings.app.share.ShareImage.shareFile(ctx, uri, "text/plain")
+                            }
+                        })
+                    }
+                }
+            }
+            if (list.isEmpty() && q.isNotEmpty()) {
+                EmptyState(tr("No notes match \"$q\".", "\"$q\" உடன் பொருந்தும் குறிப்புகள் இல்லை."))
+            } else if (list.isEmpty()) {
                 EmptyState(
                     if (type == NoteType.SERMON)
                         tr("Write down the message from Sunday service — preacher, scripture and key points.",

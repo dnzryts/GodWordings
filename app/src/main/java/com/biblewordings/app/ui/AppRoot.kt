@@ -143,7 +143,10 @@ fun AppRoot(initialTab: Int) {
                         onPray = { tab = Tabs.PRAY },
                         onVerses = { sub = SUB_VERSES },
                         onStory = { openStoryId = it },
-                        onBible = { tab = Tabs.BIBLE })
+                        onBible = { tab = Tabs.BIBLE },
+                        onBibleAt = { b, c -> bibleTarget = BibleTarget(b, c, 0); tab = Tabs.BIBLE },
+                        onPlans = { bibleTarget = BibleTarget(0, 0, 0, PAGE_PLANS); tab = Tabs.BIBLE },
+                        onMarks = { bibleTarget = BibleTarget(0, 0, 0, PAGE_MARKS); tab = Tabs.BIBLE })
                     Tabs.BIBLE -> BibleScreen(state, settings, bibleTarget, { bibleTarget = null },
                         immersive = readingMode, onImmersive = { readingMode = it })
                     Tabs.STORIES -> StoriesScreen(state, settings) { openStoryId = it }

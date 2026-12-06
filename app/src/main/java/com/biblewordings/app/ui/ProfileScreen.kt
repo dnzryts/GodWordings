@@ -1,5 +1,13 @@
 package com.biblewordings.app.ui
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.rememberCoroutineScope
+import com.biblewordings.app.data.Backup
+import kotlinx.coroutines.launch
 import android.app.TimePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -58,6 +66,19 @@ fun ProfileScreen(state: AppState, s: Settings, onClose: () -> Unit) {
     val ctx = LocalContext.current
     var p by remember(s.profile) { mutableStateOf(s.profile) }
     val notes by state.notes.notes.collectAsState()
+    val scope = rememberCoroutineScope()
+    var confirmRestore by remember { mutableStateOf<android.net.Uri?>(null) }
+    val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) scope.launch {
+            val ok = runCatching {
+                ctx.contentResolver.openOutputStream(uri)?.let { Backup.export(ctx, it) } != null
+            }.getOrDefault(false)
+            Toast.makeText(ctx, if (ok) "✓" else "✗", Toast.LENGTH_SHORT).show()
+        }
+    }
+    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) confirmRestore = uri
+    }
 
     fun close() { state.saveProfile(p); onClose() }
     androidx.activity.compose.BackHandler { close() }
@@ -153,6 +174,19 @@ fun ProfileScreen(state: AppState, s: Settings, onClose: () -> Unit) {
                     }
                 }
             }
+            HorizontalDivider()
+            SectionTitle(tr("Backup & restore", "காப்புப் பிரதி & மீட்டமைப்பு"))
+            Text(tr("Saves your profile, settings, sermon notes, prayer requests, highlights, reading plans and streak to one file. Choose Google Drive or Downloads to keep it safe.",
+                    "உங்கள் சுயவிவரம், அமைப்புகள், பிரசங்கக் குறிப்புகள், ஜெப விண்ணப்பங்கள், குறியீடுகள், வாசிப்புத் திட்டங்கள் அனைத்தையும் ஒரே கோப்பில் சேமிக்கும். Google Drive அல்லது Downloads-ஐத் தேர்ந்தெடுங்கள்."),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(onClick = { backupLauncher.launch("GodWordings-backup-${java.time.LocalDate.now()}.json") }) {
+                    Text(tr("Back up now", "காப்புப் பிரதி எடு"))
+                }
+                OutlinedButton(onClick = { restoreLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }) {
+                    Text(tr("Restore", "மீட்டமை"))
+                }
+            }
             Spacer(Modifier.height(16.dp))
             Text(
                 tr("Scripture: English — King James Version (public domain). Tamil — Union Version (© Bible Society of India) and Indian Revised Version (CC BY-SA 4.0, freebiblesindia.in). Story pictures — Gustave Doré engravings (1866, public domain).",
@@ -160,6 +194,24 @@ fun ProfileScreen(state: AppState, s: Settings, onClose: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+    confirmRestore?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { confirmRestore = null },
+            title = { Text(tr("Restore from backup?", "காப்புப் பிரதியிலிருந்து மீட்டமைக்கவா?")) },
+            text = { Text(tr("Everything in the app now will be replaced by the backup.", "தற்போதுள்ள அனைத்தும் காப்புப் பிரதியால் மாற்றப்படும்.")) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmRestore = null
+                    scope.launch {
+                        val ok = runCatching { ctx.contentResolver.openInputStream(uri)?.let { Backup.restore(ctx, it) } ?: false }.getOrDefault(false)
+                        Toast.makeText(ctx, if (ok) tr0(s, "Restored ✓", "மீட்டமைக்கப்பட்டது ✓") else tr0(s, "Not a Bible Wordings backup", "இது சரியான காப்புப் பிரதி அல்ல"), Toast.LENGTH_LONG).show()
+                        if (ok) onClose()
+                    }
+                }) { Text(tr("Restore", "மீட்டமை")) }
+            },
+            dismissButton = { TextButton(onClick = { confirmRestore = null }) { Text(tr("Cancel", "ரத்து")) } },
+        )
     }
 }
 
@@ -182,3 +234,5 @@ private fun SettingSwitch(label: String, checked: Boolean, onChange: (Boolean) -
 private fun appVersion(ctx: android.content.Context): String = runCatching {
     ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: ""
 }.getOrDefault("")
+
+private fun tr0(s: Settings, en: String, ta: String) = if (s.lang == com.biblewordings.app.data.Lang.TA) ta else en

@@ -1,5 +1,6 @@
 package com.biblewordings.app.ui
 
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -110,6 +111,7 @@ fun StoryDetail(state: AppState, s: Settings, id: Int, onBack: () -> Unit, onRea
         value = state.bible.verse(s.bible, st.keyBook, st.keyChapter, st.keyVerse)
     }
     val keyRef = state.bible.book(st.keyBook).name(s.lang) + " ${st.keyChapter}:${st.keyVerse}"
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     Scaffold(topBar = {
         TopAppBar(
@@ -117,8 +119,12 @@ fun StoryDetail(state: AppState, s: Settings, id: Int, onBack: () -> Unit, onRea
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
             actions = {
                 IconButton(onClick = {
-                    shareText(ctx, st.title(s.lang) + "\n" + storyRef(state, st, s) + "\n\n" + st.story(s.lang) +
-                        "\n\n“" + keyText + "” — " + keyRef + "\n\n📖 Bible Wordings")
+                    scope.launch {
+                        val uri = com.biblewordings.app.share.ShareImage.storyCard(ctx, "stories/img/" + st.image, st.title(s.lang),
+                            keyText, keyRef, s.lang == com.biblewordings.app.data.Lang.TA)
+                        com.biblewordings.app.share.ShareImage.shareFile(ctx, uri, "image/png",
+                            st.title(s.lang) + "\n" + storyRef(state, st, s) + "\n\n" + st.story(s.lang) + "\n\n📖 Bible Wordings")
+                    }
                 }) { Icon(Icons.Filled.Share, "Share") }
             },
         )

@@ -1,6 +1,20 @@
 package com.biblewordings.app.ui
 
 import android.content.ClipData
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Bookmarks
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.EventNote
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.runtime.collectAsState
+import com.biblewordings.app.data.Mark
+import com.biblewordings.app.share.ShareImage
 import android.app.Activity
 import android.content.ContextWrapper
 import androidx.compose.animation.AnimatedVisibility
@@ -112,12 +126,22 @@ import com.biblewordings.app.data.Settings
 import com.biblewordings.app.data.Translation
 
 /** A place to open in the reader (verse 0 = no highlight). */
-data class BibleTarget(val book: Int, val chapter: Int, val verse: Int)
+data class BibleTarget(val book: Int, val chapter: Int, val verse: Int, val page: Int = PAGE_READ)
+
+const val PAGE_READ = 0
+const val PAGE_PLANS = 1
+const val PAGE_MARKS = 2
+
+/** Highlight colours 1..4: yellow, green, blue, pink. */
+val HIGHLIGHTS = listOf(Color(0xFFFFE066), Color(0xFF8FD694), Color(0xFF8EC5FF), Color(0xFFFF9EC4))
 
 private const val MODE_READ = 0
 private const val MODE_BOOKS = 1
 private const val MODE_CHAPTERS = 2
 private const val MODE_SEARCH = 3
+private const val MODE_PLANS = 4
+private const val MODE_PLAN = 5
+private const val MODE_MARKS = 6
 
 /**
  * Full Bible: Old & New Testament book list, chapter picker, reader and search.
@@ -131,17 +155,28 @@ fun BibleScreen(
     var mode by rememberSaveable { mutableIntStateOf(MODE_READ) }
     var pickBook by rememberSaveable { mutableIntStateOf(s.readBook) }
     var highlight by rememberSaveable { mutableIntStateOf(0) }
+    var planId by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(target) {
         if (target != null) {
-            state.setReadPos(target.book, target.chapter)
-            highlight = target.verse
-            mode = MODE_READ
+            when (target.page) {
+                PAGE_PLANS -> mode = MODE_PLANS
+                PAGE_MARKS -> mode = MODE_MARKS
+                else -> {
+                    state.setReadPos(target.book, target.chapter)
+                    highlight = target.verse
+                    mode = MODE_READ
+                }
+            }
             onTargetUsed()
         }
     }
     BackHandler(enabled = mode != MODE_READ) {
-        mode = if (mode == MODE_CHAPTERS) MODE_BOOKS else MODE_READ
+        mode = when (mode) {
+            MODE_CHAPTERS -> MODE_BOOKS
+            MODE_PLAN -> MODE_PLANS
+            else -> MODE_READ
+        }
     }
     BackHandler(enabled = mode == MODE_READ && immersive) { onImmersive(false) }
 
@@ -154,10 +189,15 @@ fun BibleScreen(
         MODE_BOOKS -> BookList(state, s, onPick = { pickBook = it; mode = MODE_CHAPTERS }, onBack = { mode = MODE_READ })
         MODE_CHAPTERS -> ChapterGrid(state, s, pickBook, onPick = { open(pickBook, it) }, onBack = { mode = MODE_BOOKS })
         MODE_SEARCH -> SearchPane(state, s, onOpen = { open(it.book, it.chapter, it.verse) }, onBack = { mode = MODE_READ })
+        MODE_PLANS -> PlansPane(state, s, onOpenPlan = { planId = it; mode = MODE_PLAN }, onBack = { mode = MODE_READ })
+        MODE_PLAN -> PlanDetailPane(state, s, planId, onRead = { b, c -> open(b, c) }, onBack = { mode = MODE_PLANS })
+        MODE_MARKS -> MarksPane(state, s, onOpen = { b, c, v -> open(b, c, v) }, onBack = { mode = MODE_READ })
         else -> Reader(state, s, highlight, immersive, onImmersive,
             onBooks = { mode = MODE_BOOKS },
             onChapters = { pickBook = s.readBook; mode = MODE_CHAPTERS },
-            onSearch = { mode = MODE_SEARCH })
+            onSearch = { mode = MODE_SEARCH },
+            onPlans = { mode = MODE_PLANS },
+            onMarks = { mode = MODE_MARKS })
     }
 }
 
@@ -221,7 +261,7 @@ private fun ImmersiveEffect(on: Boolean) {
 @Composable
 private fun Reader(
     state: AppState, s: Settings, highlight: Int, immersive: Boolean, onImmersive: (Boolean) -> Unit,
-    onBooks: () -> Unit, onChapters: () -> Unit, onSearch: () -> Unit,
+    onBooks: () -> Unit, onChapters: () -> Unit, onSearch: () -> Unit, onPlans: () -> Unit, onMarks: () -> Unit,
 ) {
     val pages = state.bible.pages
     val startPage = remember { state.bible.pageOf(s.readBook, s.readChapter) }
@@ -246,6 +286,12 @@ private fun Reader(
         }
     }
 
+    // Count a reading day for the streak after 20 seconds on a chapter.
+    LaunchedEffect(pager.settledPage) {
+        kotlinx.coroutines.delay(20_000)
+        state.markActive()
+    }
+
     val (curBook, curChapter) = pages[pager.currentPage]
     val book = state.bible.book(curBook)
 
@@ -253,7 +299,7 @@ private fun Reader(
         Column(Modifier.fillMaxSize()) {
             AnimatedVisibility(visible = !immersive || controls) {
                 ReaderToolbar(state, s, book.name(s.lang), curChapter, paper, immersive,
-                    onBooks, onChapters, onSearch, onImmersive)
+                    onBooks, onChapters, onSearch, onImmersive, onPlans, onMarks)
             }
             HorizontalPager(
                 state = pager,
@@ -293,7 +339,9 @@ private fun Reader(
 private fun ReaderToolbar(
     state: AppState, s: Settings, bookName: String, chapter: Int, paper: PaperTheme, immersive: Boolean,
     onBooks: () -> Unit, onChapters: () -> Unit, onSearch: () -> Unit, onImmersive: (Boolean) -> Unit,
+    onPlans: () -> Unit, onMarks: () -> Unit,
 ) {
+    var menu by remember { mutableStateOf(false) }
     Column(Modifier.background(paper.bg)) {
         Row(
             Modifier.fillMaxWidth().then(if (immersive) Modifier.statusBarsPadding() else Modifier).padding(horizontal = 4.dp),
@@ -312,6 +360,15 @@ private fun ReaderToolbar(
             IconButton(onClick = onSearch) { Icon(Icons.Filled.Search, tr("Search", "தேடு"), tint = paper.text) }
             if (!immersive) IconButton(onClick = { onImmersive(true) }) {
                 Icon(Icons.Filled.Fullscreen, tr("Reading mode", "வாசிப்பு முறை"), tint = paper.accent)
+            }
+            Box {
+                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, tr("More", "மேலும்"), tint = paper.text) }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text(tr("Reading plans", "வாசிப்புத் திட்டங்கள்")) },
+                        leadingIcon = { Icon(Icons.Filled.EventNote, null) }, onClick = { menu = false; onPlans() })
+                    DropdownMenuItem(text = { Text(tr("Highlights & bookmarks", "குறியீடுகள் & புத்தகக்குறிகள்")) },
+                        leadingIcon = { Icon(Icons.Filled.Bookmarks, null) }, onClick = { menu = false; onMarks() })
+                }
             }
         }
         HorizontalDivider(color = paper.sub.copy(alpha = 0.2f))
@@ -350,6 +407,9 @@ private fun ChapterPage(
         value = if (s.showBoth) state.bible.chapter(other, bookN, chapter) else emptyList()
     }
     var selected by remember { mutableIntStateOf(0) }
+    var noteFor by remember { mutableIntStateOf(0) }
+    val marks by state.marks.marks.collectAsState()
+    val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     LaunchedEffect(verses != null, highlight) {
         if (verses != null && highlight > 0) listState.scrollToItem(highlight)
@@ -361,6 +421,20 @@ private fun ChapterPage(
     if (vs == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = paper.accent) }
         return
+    }
+    if (noteFor > 0) {
+        val n = noteFor
+        var draft by remember(n) { mutableStateOf(state.marks.get(bookN, chapter, n).note) }
+        AlertDialog(
+            onDismissRequest = { noteFor = 0 },
+            title = { Text(book.name(s.lang) + " $chapter:$n") },
+            text = {
+                OutlinedTextField(draft, { draft = it }, Modifier.fillMaxWidth().height(160.dp),
+                    placeholder = { Text(tr("What is God saying to you in this verse?", "இந்த வசனத்தின் மூலம் தேவன் உங்களுக்குச் சொல்வது என்ன?")) })
+            },
+            confirmButton = { TextButton(onClick = { state.setVerseNote(bookN, chapter, n, draft); noteFor = 0; selected = 0 }) { Text(tr("Save", "சேமி")) } },
+            dismissButton = { TextButton(onClick = { noteFor = 0 }) { Text(tr("Cancel", "ரத்து")) } },
+        )
     }
     LazyColumn(
         state = listState,
@@ -377,8 +451,10 @@ private fun ChapterPage(
             val n = i + 1
             if (text.isBlank()) return@itemsIndexed // verse joined with the previous one in this translation
             val isSel = selected == n
+            val mark = marks[Mark.keyOf(bookN, chapter, n)]
             val bg = when {
                 isSel -> paper.selected
+                mark != null && mark.color > 0 -> HIGHLIGHTS[mark.color - 1].copy(alpha = if (s.readerTheme == 2) 0.28f else 0.42f)
                 highlight == n -> paper.mark
                 else -> Color.Transparent
             }
@@ -394,6 +470,7 @@ private fun ChapterPage(
                     buildAnnotatedString {
                         withStyle(SpanStyle(fontSize = (fs * 0.62f).sp, fontWeight = FontWeight.Bold,
                             color = paper.accent, baselineShift = BaselineShift.Superscript)) { append("$n ") }
+                        if (mark?.bookmark == true) withStyle(SpanStyle(color = paper.accent)) { append("🔖 ") }
                         append(text)
                     },
                     color = paper.text, fontFamily = serif,
@@ -404,16 +481,28 @@ private fun ChapterPage(
                     Text(p, fontSize = (fs - 3).sp, lineHeight = ((fs - 3) * 1.55f).sp,
                         fontStyle = FontStyle.Italic, color = paper.sub, modifier = Modifier.padding(top = 2.dp))
                 }
+                if (mark != null && mark.note.isNotBlank()) {
+                    Text("📝 " + mark.note, fontSize = (fs - 4).sp, color = paper.sub, fontStyle = FontStyle.Italic,
+                        modifier = Modifier.padding(top = 2.dp).clickable { noteFor = n })
+                }
                 if (isSel) {
                     val ref = book.name(s.lang) + " $chapter:$n"
-                    Row {
-                        TextButton(onClick = { shareText(ctx, "“$text”\n— $ref (${s.bible.short})\n\n📖 Bible Wordings"); selected = 0 }) {
-                            Icon(Icons.Filled.Share, null, tint = paper.accent); Text(" " + tr("Share", "பகிர்"), color = paper.accent)
-                        }
-                        TextButton(onClick = { copy(ctx, "“$text” — $ref"); selected = 0 }) {
-                            Icon(Icons.Filled.ContentCopy, null, tint = paper.accent); Text(" " + tr("Copy", "நகல்"), color = paper.accent)
-                        }
-                    }
+                    VerseActions(
+                        paper = paper, mark = mark ?: Mark(bookN, chapter, n),
+                        onColor = { c -> state.setColor(bookN, chapter, n, c) },
+                        onBookmark = { state.toggleBookmark(bookN, chapter, n) },
+                        onNote = { noteFor = n },
+                        onShare = { shareText(ctx, "“$text”\n— $ref (${s.bible.short})\n\n📖 Bible Wordings"); selected = 0 },
+                        onImage = {
+                            selected = 0
+                            scope.launch {
+                                val scene = com.biblewordings.app.data.Scene.entries[(bookN + chapter) % 5]
+                                val uri = ShareImage.verseCard(ctx, text, ref, scene, s.bible.lang == Lang.TA)
+                                ShareImage.shareFile(ctx, uri, "image/png", "“$text” — $ref")
+                            }
+                        },
+                        onCopy = { copy(ctx, "“$text” — $ref"); selected = 0 },
+                    )
                 }
             }
             Spacer(Modifier.height(2.dp))
@@ -431,6 +520,36 @@ private fun ChapterPage(
     }
 }
 
+@Composable
+private fun VerseActions(
+    paper: PaperTheme, mark: Mark,
+    onColor: (Int) -> Unit, onBookmark: () -> Unit, onNote: () -> Unit,
+    onShare: () -> Unit, onImage: () -> Unit, onCopy: () -> Unit,
+) {
+    Column(Modifier.padding(top = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            HIGHLIGHTS.forEachIndexed { i, c ->
+                val on = mark.color == i + 1
+                Box(
+                    Modifier.padding(end = 10.dp).size(30.dp).clip(CircleShape).background(c)
+                        .border(if (on) 3.dp else 1.dp, if (on) paper.text else paper.sub.copy(alpha = 0.4f), CircleShape)
+                        .clickable { onColor(if (on) 0 else i + 1) }
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = onBookmark) {
+                Icon(if (mark.bookmark) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, tr("Bookmark", "புத்தகக்குறி"), tint = paper.accent)
+            }
+            IconButton(onClick = onNote) { Icon(Icons.Filled.EditNote, tr("Note", "குறிப்பு"), tint = paper.accent) }
+        }
+        Row {
+            TextButton(onClick = onShare) { Icon(Icons.Filled.Share, null, tint = paper.accent); Text(" " + tr("Share", "பகிர்"), color = paper.accent) }
+            TextButton(onClick = onImage) { Icon(Icons.Filled.Image, null, tint = paper.accent); Text(" " + tr("Image", "படம்"), color = paper.accent) }
+            TextButton(onClick = onCopy) { Icon(Icons.Filled.ContentCopy, null, tint = paper.accent); Text(" " + tr("Copy", "நகல்"), color = paper.accent) }
+        }
+    }
+}
+
 private fun sourceNote(t: Translation) = when (t) {
     Translation.KJV -> "King James Version (public domain)"
     Translation.TA_UV -> "தமிழ் யூனியன் பதிப்பு — © Bible Society of India"
@@ -444,7 +563,7 @@ private fun copy(ctx: Context, text: String) {
 }
 
 @Composable
-private fun PaneHeader(title: String, onBack: () -> Unit) {
+internal fun PaneHeader(title: String, onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
         Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

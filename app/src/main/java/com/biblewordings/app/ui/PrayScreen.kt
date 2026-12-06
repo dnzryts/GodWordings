@@ -92,7 +92,7 @@ fun PrayScreen(state: AppState, s: Settings) {
         // ---- Guided prayer ----
         Spacer(Modifier.height(20.dp))
         SectionTitle("🙏 " + tr("Guided prayer (A.C.T.S.)", "வழிகாட்டும் ஜெபம் (A.C.T.S.)"))
-        GuidedPrayer(lang, s.profile.pastor)
+        GuidedPrayer(lang, s.profile.pastor) { state.markActive() }
 
         // ---- Lord's prayer ----
         Spacer(Modifier.height(20.dp))
@@ -124,7 +124,7 @@ fun PrayScreen(state: AppState, s: Settings) {
 }
 
 @Composable
-private fun GuidedPrayer(lang: Lang, pastor: String) {
+private fun GuidedPrayer(lang: Lang, pastor: String, onFinished: () -> Unit) {
     val steps = PrayerGuide.steps
     var step by rememberSaveable { mutableIntStateOf(-1) }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
@@ -155,7 +155,7 @@ private fun GuidedPrayer(lang: Lang, pastor: String) {
                 Row {
                     if (step > 0) OutlinedButton(onClick = { step-- }) { Text(tr("Back", "பின்")) }
                     Spacer(Modifier.width(8.dp))
-                    Button(onClick = { step++ }) {
+                    Button(onClick = { if (step == steps.size - 1) onFinished(); step++ }) {
                         Text(if (step == steps.size - 1) tr("Finish", "முடி") else tr("Next", "அடுத்து"))
                     }
                 }
