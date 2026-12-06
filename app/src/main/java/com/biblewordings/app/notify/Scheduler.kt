@@ -30,6 +30,42 @@ object Scheduler {
         s.prayerTimes.forEach { t ->
             scheduleDaily(context, PRAYER_PREFIX + t, t, ReminderWorker.KIND_PRAYER, TAG_PRAYER)
         }
+        syncChurch(context, com.biblewordings.app.data.ChurchRepository.get(context).services.value)
+    }
+
+    private const val TAG_CHURCH = "church_reminder"
+
+    /** One weekly job per service day (or one job for a one-time service), firing `remind` minutes early. */
+    fun syncChurch(context: Context, services: List<com.biblewordings.app.data.ChurchService>) {
+        val wm = WorkManager.getInstance(context)
+        wm.cancelAllWorkByTag(TAG_CHURCH)
+        val now = LocalDateTime.now()
+        services.filter { it.remind >= 0 }.forEach { sv ->
+            val data = workDataOf(
+                ReminderWorker.KEY_KIND to ReminderWorker.KIND_CHURCH, ReminderWorker.KEY_ID to sv.id,
+                ReminderWorker.KEY_TIME to sv.time,
+            )
+            if (sv.weekly) {
+                sv.days.forEach { day ->
+                    var start = now.toLocalDate().atTime(sv.localTime())
+                    while (start.dayOfWeek.value != day) start = start.plusDays(1)
+                    var fire = start.minusMinutes(sv.remind.toLong())
+                    while (!fire.isAfter(now)) fire = fire.plusWeeks(1)
+                    val req = PeriodicWorkRequestBuilder<ReminderWorker>(7, TimeUnit.DAYS)
+                        .setInitialDelay(Duration.between(now, fire).toMillis(), TimeUnit.MILLISECONDS)
+                        .setInputData(data).addTag(TAG_CHURCH).build()
+                    wm.enqueueUniquePeriodicWork("church_${sv.id}_$day", ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE, req)
+                }
+            } else {
+                val start = sv.nextAt(now) ?: return@forEach
+                val fire = start.minusMinutes(sv.remind.toLong())
+                if (!fire.isAfter(now)) return@forEach
+                val req = androidx.work.OneTimeWorkRequestBuilder<ReminderWorker>()
+                    .setInitialDelay(Duration.between(now, fire).toMillis(), TimeUnit.MILLISECONDS)
+                    .setInputData(data).addTag(TAG_CHURCH).build()
+                wm.enqueueUniqueWork("church_${sv.id}", androidx.work.ExistingWorkPolicy.REPLACE, req)
+            }
+        }
     }
 
     private fun scheduleDaily(context: Context, name: String, hhmm: String, kind: String, tag: String?) {

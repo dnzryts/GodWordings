@@ -59,6 +59,7 @@ fun TodayScreen(
     state: AppState, s: Settings,
     onLearn: () -> Unit, onPray: () -> Unit, onVerses: () -> Unit, onStory: (Int) -> Unit,
     onBible: () -> Unit, onBibleAt: (Int, Int) -> Unit, onPlans: () -> Unit, onMarks: () -> Unit,
+    onChurch: () -> Unit,
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -125,6 +126,30 @@ fun TodayScreen(
                 Text("✨ " + tr("Thought for today", "இன்றைய சிந்தனை"), fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(6.dp))
                 Text(topic.thought(s.lang))
+            }
+        }
+
+        // Next church service
+        val services by state.church.services.collectAsState()
+        val next = services.mapNotNull { sv -> sv.nextAt()?.let { sv to it } }.minByOrNull { it.second }?.first
+        Spacer(Modifier.height(16.dp))
+        Card(Modifier.fillMaxWidth().clickable { onChurch() }) {
+            Row(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("⛪ " + tr("Next church service", "அடுத்த ஆராதனை"), style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary)
+                    if (next == null) {
+                        Text(tr("Add your church timings", "உங்கள் ஆலய நேரங்களைச் சேர்க்கவும்"), fontWeight = FontWeight.Medium)
+                    } else {
+                        Text(next.title, fontWeight = FontWeight.Bold)
+                        Text(whenLabel(next, s.lang), style = MaterialTheme.typography.bodySmall)
+                        if (next.church.isNotBlank()) Text(next.church, style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                if (next != null && next.hasPlace) TextButton(onClick = { openDirections(ctx, next) }) {
+                    Text(tr("Directions", "வழி"))
+                }
             }
         }
 

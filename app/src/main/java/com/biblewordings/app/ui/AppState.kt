@@ -54,6 +54,14 @@ class AppState(private val context: Context, private val scope: CoroutineScope) 
     fun setPlanDay(id: String, day: Int, done: Boolean) = scope.launch { progress.setDayDone(id, day, done) }
     fun markActive() = scope.launch { progress.markActive() }
 
+    val church = com.biblewordings.app.data.ChurchRepository.get(context)
+    fun saveService(sv: com.biblewordings.app.data.ChurchService) = scope.launch {
+        church.upsert(sv); Scheduler.syncChurch(context, church.services.value)
+    }
+    fun deleteService(id: Long) = scope.launch {
+        church.delete(id); Scheduler.syncChurch(context, church.services.value)
+    }
+
     fun saveNote(n: Note) = scope.launch { notes.upsert(n) }
     fun deleteNote(id: Long) = scope.launch { notes.delete(id) }
 }

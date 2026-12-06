@@ -35,6 +35,22 @@ class ReminderWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
                 Notifications.show(ctx, 1000, Notifications.CH_VERSE, title, verse.text(s.lang) + extra, Tabs.TODAY)
                 VerseWidget.update(ctx)
             }
+            KIND_CHURCH -> {
+                val id = inputData.getLong(KEY_ID, 0)
+                val sv = com.biblewordings.app.data.ChurchRepository.get(ctx).services.value.firstOrNull { it.id == id }
+                    ?: return Result.success()
+                val ta = s.lang == Lang.TA
+                val at = com.biblewordings.app.ui.label12(sv.time)
+                val title = "⛪ " + sv.title + (if (ta) " — $at" else " at $at")
+                val whenText = when (sv.remind) {
+                    0 -> if (ta) "இப்போது தொடங்குகிறது" else "Starting now"
+                    in 1..59 -> if (ta) "${sv.remind} நிமிடங்களில்" else "In ${sv.remind} minutes"
+                    else -> if (ta) "${sv.remind / 60} மணி நேரத்தில்" else "In ${sv.remind / 60} hour" + if (sv.remind >= 120) "s" else ""
+                }
+                val place = listOf(sv.church, sv.address).filter { it.isNotBlank() }.joinToString(", ")
+                Notifications.show(ctx, 4000 + (id % 1000).toInt(), Notifications.CH_CHURCH, title,
+                    whenText + if (place.isNotBlank()) " · $place" else "", Tabs.TODAY)
+            }
             KIND_PRAYER -> {
                 val time = inputData.getString(KEY_TIME) ?: ""
                 val title = if (s.lang == Lang.TA) {
@@ -57,5 +73,7 @@ class ReminderWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         const val KEY_TIME = "time"
         const val KIND_VERSE = "verse"
         const val KIND_PRAYER = "prayer"
+        const val KIND_CHURCH = "church"
+        const val KEY_ID = "id"
     }
 }

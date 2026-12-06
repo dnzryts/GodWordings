@@ -46,6 +46,7 @@ import com.biblewordings.app.data.Settings
 private const val SUB_NONE = 0
 private const val SUB_VERSES = 1
 private const val SUB_LEARN = 2
+private const val SUB_CHURCH = 3
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -87,6 +88,12 @@ fun AppRoot(initialTab: Int) {
             sub == SUB_VERSES -> {
                 SubPage(tr("Verse collection", "வசனத் தொகுப்பு"), { sub = SUB_NONE }) {
                     VersesScreen(state, settings) { openVerseId = it }
+                }
+                return@CompositionLocalProvider
+            }
+            sub == SUB_CHURCH -> {
+                SubPage(tr("Church timings", "ஆலய நேரங்கள்"), { sub = SUB_NONE }) {
+                    ChurchScreen(state, settings)
                 }
                 return@CompositionLocalProvider
             }
@@ -160,11 +167,12 @@ fun AppRoot(initialTab: Int) {
                         onBible = { tab = Tabs.BIBLE },
                         onBibleAt = { b, c -> bibleTarget = BibleTarget(b, c, 0); tab = Tabs.BIBLE },
                         onPlans = { bibleTarget = BibleTarget(0, 0, 0, PAGE_PLANS); tab = Tabs.BIBLE },
-                        onMarks = { bibleTarget = BibleTarget(0, 0, 0, PAGE_MARKS); tab = Tabs.BIBLE })
+                        onMarks = { bibleTarget = BibleTarget(0, 0, 0, PAGE_MARKS); tab = Tabs.BIBLE },
+                        onChurch = { sub = SUB_CHURCH })
                     Tabs.BIBLE -> BibleScreen(state, settings, bibleTarget, { bibleTarget = null },
                         immersive = readingMode, onImmersive = { readingMode = it })
                     Tabs.STORIES -> StoriesScreen(state, settings) { openStoryId = it }
-                    Tabs.PRAY -> PrayScreen(state, settings)
+                    Tabs.PRAY -> PrayScreen(state, settings) { sub = SUB_CHURCH }
                     Tabs.NOTES -> NotesScreen(state, settings) { editing = it }
                 }
             }

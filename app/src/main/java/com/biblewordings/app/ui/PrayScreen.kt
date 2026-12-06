@@ -47,7 +47,7 @@ import com.biblewordings.app.notify.Scheduler
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun PrayScreen(state: AppState, s: Settings) {
+fun PrayScreen(state: AppState, s: Settings, onChurch: () -> Unit = {}) {
     val ctx = LocalContext.current
     val lang = s.lang
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
@@ -87,6 +87,11 @@ fun PrayScreen(state: AppState, s: Settings) {
                         OutlinedButton(onClick = { state.addPrayerTime(t) }) { Text("$l ${label12(t)}") }
                     }
             }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        OutlinedButton(onClick = onChurch, modifier = Modifier.fillMaxWidth()) {
+            Text("⛪ " + tr("Church service timings", "ஆலய ஆராதனை நேரங்கள்"))
         }
 
         // ---- Guided prayer ----
