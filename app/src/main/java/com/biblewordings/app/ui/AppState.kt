@@ -21,10 +21,14 @@ class AppState(private val context: Context, private val scope: CoroutineScope) 
     val notes = NotesRepository.get(context)
     val bible = BibleRepository.get(context)
     val stories = StoryRepository.get(context)
+    val marks = com.biblewordings.app.data.MarksRepository.get(context)
+    val progress = com.biblewordings.app.data.ProgressRepository.get(context)
+    val daily = com.biblewordings.app.data.DailyVerses.get(context)
+    private fun widget() = com.biblewordings.app.widget.VerseWidget.updateAsync(context)
 
     private fun resync() = scope.launch { Scheduler.syncAll(context, prefs.current()) }
 
-    fun setLang(l: Lang) = scope.launch { prefs.setLang(l) }
+    fun setLang(l: Lang) = scope.launch { prefs.setLang(l); widget() }
     fun setShowBoth(v: Boolean) = scope.launch { prefs.setShowBoth(v) }
     fun toggleFavorite(id: Int) = scope.launch { prefs.toggleFavorite(id) }
     fun saveProfile(p: Profile) = scope.launch { prefs.saveProfile(p) }
@@ -33,11 +37,21 @@ class AppState(private val context: Context, private val scope: CoroutineScope) 
     fun addPrayerTime(t: String) = scope.launch { prefs.addPrayerTime(t); resync() }
     fun removePrayerTime(t: String) = scope.launch { prefs.removePrayerTime(t); resync() }
 
-    fun setTamilBible(t: Translation) = scope.launch { prefs.setTamilBible(t) }
+    fun setTamilBible(t: Translation) = scope.launch { prefs.setTamilBible(t); widget() }
     fun setReadPos(book: Int, chapter: Int) = scope.launch { prefs.setReadPos(book, chapter) }
     fun setReaderFont(sp: Int) = scope.launch { prefs.setReaderFont(sp) }
 
     fun setReaderTheme(t: Int) = scope.launch { prefs.setReaderTheme(t) }
+
+    fun setColor(b: Int, c: Int, v: Int, color: Int) = scope.launch { marks.update(b, c, v) { it.copy(color = color) } }
+    fun toggleBookmark(b: Int, c: Int, v: Int) = scope.launch { marks.update(b, c, v) { it.copy(bookmark = !it.bookmark) } }
+    fun setVerseNote(b: Int, c: Int, v: Int, note: String) = scope.launch { marks.update(b, c, v) { it.copy(note = note.trim()) } }
+    fun clearMark(b: Int, c: Int, v: Int) = scope.launch { marks.update(b, c, v) { com.biblewordings.app.data.Mark(b, c, v) } }
+
+    fun startPlan(id: String) = scope.launch { progress.startPlan(id) }
+    fun stopPlan(id: String) = scope.launch { progress.stopPlan(id) }
+    fun setPlanDay(id: String, day: Int, done: Boolean) = scope.launch { progress.setDayDone(id, day, done) }
+    fun markActive() = scope.launch { progress.markActive() }
 
     fun saveNote(n: Note) = scope.launch { notes.upsert(n) }
     fun deleteNote(id: Long) = scope.launch { notes.delete(id) }

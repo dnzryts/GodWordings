@@ -27,6 +27,8 @@ class NotesRepository private constructor(private val file: File) {
         withContext(Dispatchers.IO) { write(next) }
     }
 
+    fun reload() { _notes.value = read() }
+
     private fun read(): List<Note> {
         if (!file.exists()) return emptyList()
         return runCatching {
@@ -63,9 +65,10 @@ class NotesRepository private constructor(private val file: File) {
     }
 
     companion object {
+        const val FILE = "notes.json"
         @Volatile private var instance: NotesRepository? = null
         fun get(context: Context): NotesRepository = instance ?: synchronized(this) {
-            instance ?: NotesRepository(File(context.applicationContext.filesDir, "notes.json")).also { instance = it }
+            instance ?: NotesRepository(File(context.applicationContext.filesDir, FILE)).also { instance = it }
         }
     }
 }

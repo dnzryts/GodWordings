@@ -6,15 +6,15 @@ plugins {
 
 android {
     namespace = "com.biblewordings.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.biblewordings.app"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         // CI passes the GitHub run number so every build can be installed over the previous one.
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+        versionName = "1.1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
     }
 
     // Signing (developer: Dinesh Kumar).

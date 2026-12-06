@@ -16,5 +16,6 @@ class BibleApp : Application() {
         super.onCreate()
         Notifications.createChannels(this)
         appScope.launch { Scheduler.syncAll(this@BibleApp, Prefs(this@BibleApp).current()) }
+        com.biblewordings.app.widget.VerseWidget.updateAsync(this)
     }
 }

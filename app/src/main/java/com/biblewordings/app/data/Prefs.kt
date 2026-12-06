@@ -101,6 +101,41 @@ class Prefs(private val context: Context) {
 
     suspend fun setReaderTheme(t: Int) = context.dataStore.edit { it[K.READER_THEME] = t.mod(3) }
 
+    /** All settings as JSON, for backup. */
+    suspend fun exportAll(): org.json.JSONArray {
+        val arr = org.json.JSONArray()
+        context.dataStore.data.first().asMap().forEach { (k, v) ->
+            val o = org.json.JSONObject().put("k", k.name)
+            when (v) {
+                is String -> o.put("t", "s").put("v", v)
+                is Boolean -> o.put("t", "b").put("v", v)
+                is Int -> o.put("t", "i").put("v", v)
+                is Set<*> -> o.put("t", "ss").put("v", org.json.JSONArray(v.map { it.toString() }))
+                else -> return@forEach
+            }
+            arr.put(o)
+        }
+        return arr
+    }
+
+    /** Replaces all settings with a backup made by [exportAll]. */
+    suspend fun importAll(arr: org.json.JSONArray) = context.dataStore.edit { p ->
+        p.clear()
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            val name = o.getString("k")
+            when (o.getString("t")) {
+                "s" -> p[stringPreferencesKey(name)] = o.getString("v")
+                "b" -> p[booleanPreferencesKey(name)] = o.getBoolean("v")
+                "i" -> p[intPreferencesKey(name)] = o.getInt("v")
+                "ss" -> {
+                    val a = o.getJSONArray("v")
+                    p[stringSetPreferencesKey(name)] = (0 until a.length()).map { a.getString(it) }.toSet()
+                }
+            }
+        }
+    }
+
     suspend fun saveProfile(p: Profile) = context.dataStore.edit {
         it[K.P_NAME] = p.name.trim()
         it[K.P_CHURCH] = p.church.trim()

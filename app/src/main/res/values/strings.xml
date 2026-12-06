@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Bible Wordings</string>
+    <string name="widget_description">Today\'s Bible verse in English or Tamil</string>
 </resources>
