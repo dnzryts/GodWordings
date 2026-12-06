@@ -87,4 +87,4 @@ Release builds are signed with Dinesh Kumar's key. The key is **not** in this re
 | `KEY_PASSWORD` | key password (same as keystore password) |
 | `KEY_ALIAS` | `godwordings` |
 
-If the secrets are missing, the build still runs but is signed with a debug key. Keep a backup of the `.jks` file and its password. Without them you can't publish updates to an app that's already installed.
+If the secrets are missing, builds are signed with the fixed **test key** in `app/signing/godwordings-test.jks` (password `godwordings-test`), so every build has the same signature and updates install over each other. The test key is public, so use the private release key for the Play Store. Keep a backup of the `.jks` file and its password. Without them you can't publish updates to an app that's already installed.

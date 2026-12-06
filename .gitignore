@@ -7,5 +7,6 @@ local.properties
 
 # Signing keys - never commit
 *.jks
+!app/signing/godwordings-test.jks
 *.keystore
 keystore-base64.txt

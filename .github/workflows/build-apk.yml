@@ -30,8 +30,8 @@ jobs:
             echo "SIGNING_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
             echo "SIGNED=release" >> "$GITHUB_ENV"
           else
-            echo "::warning::KEYSTORE_BASE64 secret not set - building with the debug key"
-            echo "SIGNED=debug" >> "$GITHUB_ENV"
+            echo "Release key secret not set - signing with the fixed test key in app/signing/"
+            echo "SIGNED=test" >> "$GITHUB_ENV"
           fi
 
       - name: Build release APK and App Bundle

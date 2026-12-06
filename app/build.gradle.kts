@@ -17,10 +17,18 @@ android {
         versionName = "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
     }
 
-    // Release signing (developer: Dinesh Kumar). The keystore and passwords come from
-    // environment variables / GitHub secrets and are never committed to the repo.
+    // Signing (developer: Dinesh Kumar).
+    // - If the GitHub secrets are set, CI signs with the private release key (for the Play Store).
+    // - Otherwise every build uses the fixed test key committed in app/signing/, so updates
+    //   install over the previous version. This test key is public; don't use it on the Play Store.
     val keystorePath = System.getenv("SIGNING_KEYSTORE_PATH")
     signingConfigs {
+        create("test") {
+            storeFile = file("signing/godwordings-test.jks")
+            storePassword = "godwordings-test"
+            keyAlias = "godwordings-test"
+            keyPassword = "godwordings-test"
+        }
         if (keystorePath != null && file(keystorePath).exists()) {
             create("release") {
                 storeFile = file(keystorePath)
@@ -32,10 +40,13 @@ android {
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("test")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("test")
         }
     }
     compileOptions {
