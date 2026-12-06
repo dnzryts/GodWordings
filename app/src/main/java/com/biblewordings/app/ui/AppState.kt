@@ -41,6 +41,7 @@ class AppState(private val context: Context, private val scope: CoroutineScope) 
     fun setReadPos(book: Int, chapter: Int) = scope.launch { prefs.setReadPos(book, chapter) }
     fun setReaderFont(sp: Int) = scope.launch { prefs.setReaderFont(sp) }
 
+    fun setAvatar(a: String) = scope.launch { prefs.setAvatar(a) }
     fun setLock(on: Boolean) = scope.launch { prefs.setLock(on) }
     fun setReaderTheme(t: Int) = scope.launch { prefs.setReaderTheme(t) }
 

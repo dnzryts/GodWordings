@@ -135,7 +135,7 @@ fun AppRoot(initialTab: Int) {
                         }
                     },
                     actions = {
-                        IconButton(onClick = { showProfile = true }) { Icon(Icons.Filled.AccountCircle, tr("Profile", "சுயவிவரம்")) }
+                        IconButton(onClick = { showProfile = true }) { AvatarView(settings.avatar, settings.profile.name, 30.dp) }
                     },
                 )
             },

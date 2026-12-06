@@ -1,5 +1,9 @@
 package com.biblewordings.app.ui
 
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.PhotoCamera
+import com.biblewordings.app.data.AvatarStore
 import androidx.biometric.BiometricManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -68,6 +72,29 @@ fun ProfileScreen(state: AppState, s: Settings, onClose: () -> Unit) {
     var p by remember(s.profile) { mutableStateOf(s.profile) }
     val notes by state.notes.notes.collectAsState()
     val scope = rememberCoroutineScope()
+    var picker by remember { mutableStateOf(false) }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            if (AvatarStore.saveFromUri(ctx, uri)) state.setAvatar("photo:" + System.currentTimeMillis())
+            else Toast.makeText(ctx, "✗", Toast.LENGTH_SHORT).show()
+        }
+    }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bmp ->
+        if (bmp != null) scope.launch { AvatarStore.save(ctx, bmp); state.setAvatar("photo:" + System.currentTimeMillis()) }
+    }
+    if (picker) AvatarPicker(
+        current = s.avatar,
+        onGallery = { picker = false; gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        onCamera = {
+            picker = false
+            try { camera.launch(null) } catch (_: android.content.ActivityNotFoundException) {
+                Toast.makeText(ctx, "No camera app", Toast.LENGTH_SHORT).show()
+            }
+        },
+        onSymbol = { state.setAvatar(it) },
+        onRemove = { picker = false; AvatarStore.delete(ctx); state.setAvatar("") },
+        onDismiss = { picker = false },
+    )
     var confirmRestore by remember { mutableStateOf<android.net.Uri?>(null) }
     val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
@@ -97,8 +124,12 @@ fun ProfileScreen(state: AppState, s: Settings, onClose: () -> Unit) {
         ) {
             // Avatar + stats
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(64.dp).background(BrandBlue, CircleShape), contentAlignment = Alignment.Center) {
-                    Text(p.name.trim().take(1).uppercase().ifBlank { "🙏" }, color = Color.White, fontSize = 26.sp)
+                Box(Modifier.clickable { picker = true }) {
+                    AvatarView(s.avatar, p.name, 72.dp)
+                    Box(
+                        Modifier.align(Alignment.BottomEnd).size(24.dp).background(MaterialTheme.colorScheme.primary, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Filled.PhotoCamera, tr("Change picture", "படத்தை மாற்று"), Modifier.size(14.dp), tint = Color.White) }
                 }
                 Spacer(Modifier.width(14.dp))
                 Column {

@@ -28,6 +28,7 @@ data class Settings(
     val readerFontSp: Int = 18,
     val readerTheme: Int = 0,      // 0 paper, 1 sepia, 2 night
     val lockEnabled: Boolean = false,
+    val avatar: String = "",       // "" initials · "photo:<stamp>" · "emoji:<symbol>:<colour index>"
 ) {
     /** Bible translation for the current app language. */
     val bible: Translation get() = if (lang == Lang.TA) tamilBible else Translation.KJV
@@ -51,6 +52,7 @@ class Prefs(private val context: Context) {
         val READER_FONT = intPreferencesKey("reader_font")
         val READER_THEME = intPreferencesKey("reader_theme")
         val LOCK = booleanPreferencesKey("app_lock")
+        val AVATAR = stringPreferencesKey("avatar")
     }
 
     val settings: Flow<Settings> = context.dataStore.data.map { p -> p.toSettings() }
@@ -77,6 +79,7 @@ class Prefs(private val context: Context) {
         readerFontSp = this[K.READER_FONT] ?: 18,
         readerTheme = this[K.READER_THEME] ?: 0,
         lockEnabled = this[K.LOCK] ?: false,
+        avatar = this[K.AVATAR] ?: "",
     )
 
     suspend fun setLang(lang: Lang) = context.dataStore.edit { it[K.LANG] = if (lang == Lang.TA) "ta" else "en" }
@@ -102,6 +105,7 @@ class Prefs(private val context: Context) {
     suspend fun setReadPos(book: Int, chapter: Int) = context.dataStore.edit { it[K.READ_POS] = "$book:$chapter" }
     suspend fun setReaderFont(sp: Int) = context.dataStore.edit { it[K.READER_FONT] = sp.coerceIn(14, 30) }
 
+    suspend fun setAvatar(a: String) = context.dataStore.edit { it[K.AVATAR] = a }
     suspend fun setLock(on: Boolean) = context.dataStore.edit { it[K.LOCK] = on }
     suspend fun setReaderTheme(t: Int) = context.dataStore.edit { it[K.READER_THEME] = t.mod(3) }
 

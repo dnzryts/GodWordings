@@ -23,6 +23,8 @@ object Backup {
         files.forEach { name ->
             JsonFiles.read(File(context.filesDir, name))?.let { root.put(name, if (it.trim().startsWith("[")) JSONArray(it) else JSONObject(it)) }
         }
+        val photo = AvatarStore.file(context)
+        if (photo.exists()) root.put("avatar_jpg", android.util.Base64.encodeToString(photo.readBytes(), android.util.Base64.NO_WRAP))
         out.use { it.write(root.toString(1).toByteArray(Charsets.UTF_8)) }
     }
 
@@ -35,6 +37,9 @@ object Backup {
             val f = File(context.filesDir, name)
             if (root.has(name)) JsonFiles.write(f, root.get(name).toString()) else f.delete()
         }
+        val photo = AvatarStore.file(context)
+        if (root.has("avatar_jpg")) photo.writeBytes(android.util.Base64.decode(root.getString("avatar_jpg"), android.util.Base64.NO_WRAP))
+        else photo.delete()
         NotesRepository.get(context).reload()
         MarksRepository.get(context).reload()
         ProgressRepository.get(context).reload()
