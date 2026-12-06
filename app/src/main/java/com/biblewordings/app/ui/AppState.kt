@@ -1,0 +1,33 @@
+package com.biblewordings.app.ui
+
+import android.content.Context
+import com.biblewordings.app.data.Lang
+import com.biblewordings.app.data.Note
+import com.biblewordings.app.data.NotesRepository
+import com.biblewordings.app.data.Prefs
+import com.biblewordings.app.data.Profile
+import com.biblewordings.app.data.VerseRepository
+import com.biblewordings.app.notify.Scheduler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+/** Thin layer the screens call; persists changes and keeps reminders in sync. */
+class AppState(private val context: Context, private val scope: CoroutineScope) {
+    val prefs = Prefs(context)
+    val verses = VerseRepository.get(context)
+    val notes = NotesRepository.get(context)
+
+    private fun resync() = scope.launch { Scheduler.syncAll(context, prefs.current()) }
+
+    fun setLang(l: Lang) = scope.launch { prefs.setLang(l) }
+    fun setShowBoth(v: Boolean) = scope.launch { prefs.setShowBoth(v) }
+    fun toggleFavorite(id: Int) = scope.launch { prefs.toggleFavorite(id) }
+    fun saveProfile(p: Profile) = scope.launch { prefs.saveProfile(p) }
+
+    fun setDaily(enabled: Boolean, time: String) = scope.launch { prefs.setDaily(enabled, time); resync() }
+    fun addPrayerTime(t: String) = scope.launch { prefs.addPrayerTime(t); resync() }
+    fun removePrayerTime(t: String) = scope.launch { prefs.removePrayerTime(t); resync() }
+
+    fun saveNote(n: Note) = scope.launch { notes.upsert(n) }
+    fun deleteNote(id: Long) = scope.launch { notes.delete(id) }
+}

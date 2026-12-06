@@ -1,0 +1,48 @@
+package com.biblewordings.app.notify
+
+import android.content.Context
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
+import com.biblewordings.app.data.Lang
+import com.biblewordings.app.data.Prefs
+import com.biblewordings.app.data.VerseRepository
+import com.biblewordings.app.ui.Tabs
+
+class ReminderWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+
+    override suspend fun doWork(): Result {
+        val ctx = applicationContext
+        val s = Prefs(ctx).current()
+        val repo = VerseRepository.get(ctx)
+        val verse = repo.verseFor()
+        val name = s.profile.name.ifBlank { null }
+
+        when (inputData.getString(KEY_KIND)) {
+            KIND_VERSE -> {
+                val title = if (s.lang == Lang.TA) "இன்றைய வசனம் • ${verse.refTa}" else "Today's verse • ${verse.refEn}"
+                Notifications.show(ctx, 1000, Notifications.CH_VERSE, title, verse.text(s.lang), Tabs.TODAY)
+            }
+            KIND_PRAYER -> {
+                val time = inputData.getString(KEY_TIME) ?: ""
+                val title = if (s.lang == Lang.TA) {
+                    "🙏 ஜெப நேரம்" + (name?.let { ", $it" } ?: "")
+                } else {
+                    "🙏 Time to pray" + (name?.let { ", $it" } ?: "")
+                }
+                val text = if (s.lang == Lang.TA)
+                    "சில நிமிடங்கள் ஆண்டவரோடு செலவிடுங்கள். வழிகாட்டும் ஜெபத்தைத் திறக்கத் தொடவும்."
+                else
+                    "Spend a few minutes with the Lord. Tap to open guided prayer."
+                Notifications.show(ctx, 2000 + time.hashCode() % 1000, Notifications.CH_PRAYER, title, text, Tabs.PRAY)
+            }
+        }
+        return Result.success()
+    }
+
+    companion object {
+        const val KEY_KIND = "kind"
+        const val KEY_TIME = "time"
+        const val KIND_VERSE = "verse"
+        const val KIND_PRAYER = "prayer"
+    }
+}

@@ -1,0 +1,154 @@
+package com.biblewordings.app.ui
+
+import android.app.TimePickerDialog
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.biblewordings.app.data.Lang
+import com.biblewordings.app.data.NoteType
+import com.biblewordings.app.data.Settings
+import com.biblewordings.app.notify.Scheduler
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProfileScreen(state: AppState, s: Settings, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    var p by remember(s.profile) { mutableStateOf(s.profile) }
+    val notes by state.notes.notes.collectAsState()
+
+    fun close() { state.saveProfile(p); onClose() }
+    androidx.activity.compose.BackHandler { close() }
+
+    Scaffold(topBar = {
+        TopAppBar(
+            title = { Text(tr("Profile & settings", "சுயவிவரம் & அமைப்புகள்")) },
+            navigationIcon = { IconButton(onClick = { close() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+            actions = { TextButton(onClick = { close() }) { Text(tr("Save", "சேமி")) } },
+        )
+    }) { pad ->
+        Column(
+            Modifier.padding(pad).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // Avatar + stats
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(64.dp).background(Purple, CircleShape), contentAlignment = Alignment.Center) {
+                    Text(p.name.trim().take(1).uppercase().ifBlank { "🙏" }, color = Color.White, fontSize = 26.sp)
+                }
+                Spacer(Modifier.width(14.dp))
+                Column {
+                    Text(p.name.ifBlank { tr("Your name", "உங்கள் பெயர்") }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    if (p.church.isNotBlank()) Text(p.church, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Card(Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    Stat(s.favorites.size.toString(), tr("Saved verses", "சேமித்த வசனங்கள்"))
+                    Stat(notes.count { it.type == NoteType.SERMON }.toString(), tr("Sermons", "பிரசங்கங்கள்"))
+                    Stat(notes.count { it.type == NoteType.PRAYER_REQUEST && it.answered }.toString(), tr("Answered", "பதில்கள்"))
+                }
+            }
+
+            SectionTitle(tr("About me", "என்னைப் பற்றி"))
+            OutlinedTextField(p.name, { p = p.copy(name = it) }, Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text(tr("Name", "பெயர்")) })
+            OutlinedTextField(p.church, { p = p.copy(church = it) }, Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text(tr("Church / Parish", "சபை / பங்கு")) })
+            OutlinedTextField(p.pastor, { p = p.copy(pastor = it) }, Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text(tr("Pastor / Father", "போதகர் / குருவானவர்")) })
+            OutlinedTextField(p.baptismDate, { p = p.copy(baptismDate = it) }, Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text(tr("Baptism date (optional)", "ஞானஸ்நான தேதி (விருப்பம்)")) })
+            OutlinedTextField(p.lifeVerse, { p = p.copy(lifeVerse = it) }, Modifier.fillMaxWidth(),
+                label = { Text(tr("My life verse (optional)", "என் வாழ்க்கை வசனம் (விருப்பம்)")) })
+
+            HorizontalDivider()
+            SectionTitle(tr("Language", "மொழி"))
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                SegmentedButton(s.lang == Lang.EN, { state.setLang(Lang.EN) }, SegmentedButtonDefaults.itemShape(0, 2)) { Text("English") }
+                SegmentedButton(s.lang == Lang.TA, { state.setLang(Lang.TA) }, SegmentedButtonDefaults.itemShape(1, 2)) { Text("தமிழ்") }
+            }
+            SettingSwitch(tr("Show both languages on verses", "வசனங்களை இரு மொழிகளிலும் காட்டு"), s.showBoth) { state.setShowBoth(it) }
+
+            HorizontalDivider()
+            SectionTitle(tr("Daily verse notification", "தினசரி வசன அறிவிப்பு"))
+            SettingSwitch(tr("Send me today's verse", "இன்றைய வசனத்தை அனுப்பு"), s.dailyEnabled) { state.setDaily(it, s.dailyTime) }
+            if (s.dailyEnabled) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Time", "நேரம்") + ": " + label12(s.dailyTime), Modifier.weight(1f))
+                    TextButton(onClick = {
+                        val t = Scheduler.parse(s.dailyTime)
+                        TimePickerDialog(ctx, { _, h, m -> state.setDaily(true, Scheduler.format(h, m)) },
+                            t?.hour ?: 7, t?.minute ?: 0, false).show()
+                    }) { Text(tr("Change", "மாற்று")) }
+                }
+            }
+            Text(tr("Prayer reminder times are set in the Pray tab.", "ஜெப நினைவூட்டல் நேரங்களை ‘ஜெபம்’ பகுதியில் அமைக்கலாம்."),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(16.dp))
+            Text(
+                tr("Scripture: English — King James Version (public domain). Tamil — Bible Society of India Union Version.",
+                   "வேதம்: ஆங்கிலம் — கிங் ஜேம்ஸ் பதிப்பு. தமிழ் — இந்திய வேதாகமச் சங்கம் (யூனியன் பதிப்பு)."),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Stat(value: String, label: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        Text(label, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun SettingSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f))
+        Switch(checked, onChange)
+    }
+}
