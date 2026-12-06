@@ -40,8 +40,8 @@ fun tr(en: String, ta: String): String = if (LocalLang.current == Lang.TA) ta el
 
 object Tabs {
     const val TODAY = 0
-    const val VERSES = 1
-    const val LEARN = 2
+    const val BIBLE = 1
+    const val STORIES = 2
     const val PRAY = 3
     const val NOTES = 4
 }

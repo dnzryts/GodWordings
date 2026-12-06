@@ -8,8 +8,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.EditNote
-import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -41,6 +41,10 @@ import com.biblewordings.app.data.Lang
 import com.biblewordings.app.data.Note
 import com.biblewordings.app.data.Settings
 
+private const val SUB_NONE = 0
+private const val SUB_VERSES = 1
+private const val SUB_LEARN = 2
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppRoot(initialTab: Int) {
@@ -53,25 +57,50 @@ fun AppRoot(initialTab: Int) {
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     LaunchedEffect(initialTab) { tab = initialTab }
     var showProfile by rememberSaveable { mutableStateOf(false) }
+    var sub by rememberSaveable { mutableIntStateOf(SUB_NONE) }
     var openVerseId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var openStoryId by rememberSaveable { mutableStateOf<Int?>(null) }
     var learnVerseId by rememberSaveable { mutableStateOf<Int?>(null) }
     var editing by remember { mutableStateOf<Note?>(null) }
+    var bibleTarget by remember { mutableStateOf<BibleTarget?>(null) }
 
     CompositionLocalProvider(LocalLang provides settings.lang) {
+        // ---- full-screen pages on top of the tabs ----
         when {
             showProfile -> { ProfileScreen(state, settings) { showProfile = false }; return@CompositionLocalProvider }
             editing != null -> { NoteEditor(editing!!, state) { editing = null }; return@CompositionLocalProvider }
+            openStoryId != null -> {
+                StoryDetail(state, settings, openStoryId!!,
+                    onBack = { openStoryId = null },
+                    onReadInBible = { b, c, v -> bibleTarget = BibleTarget(b, c, v); openStoryId = null; sub = SUB_NONE; tab = Tabs.BIBLE })
+                return@CompositionLocalProvider
+            }
             openVerseId != null -> {
                 VerseDetail(state, settings, openVerseId!!,
                     onBack = { openVerseId = null },
-                    onLearn = { learnVerseId = it; openVerseId = null; tab = Tabs.LEARN })
+                    onLearn = { learnVerseId = it; openVerseId = null; sub = SUB_LEARN })
+                return@CompositionLocalProvider
+            }
+            sub == SUB_VERSES -> {
+                SubPage(tr("Verse collection", "வசனத் தொகுப்பு"), { sub = SUB_NONE }) {
+                    VersesScreen(state, settings) { openVerseId = it }
+                }
+                return@CompositionLocalProvider
+            }
+            sub == SUB_LEARN -> {
+                SubPage(tr("Memorize", "மனப்பாடம்"), { sub = SUB_NONE }) {
+                    LearnScreen(state, settings, learnVerseId)
+                }
                 return@CompositionLocalProvider
             }
         }
 
+        // Registered before the tab content so the Bible tab's own back handling wins.
+        BackHandler(enabled = tab != Tabs.TODAY) { tab = Tabs.TODAY }
+
         val titles = listOf(
-            tr("Bible Wordings", "வேத வசனங்கள்"), tr("Verses", "வசனங்கள்"),
-            tr("Learn", "கற்றல்"), tr("Prayer", "ஜெபம்"), tr("My Notes", "என் குறிப்புகள்"),
+            tr("Bible Wordings", "வேத வசனங்கள்"), tr("Holy Bible", "பரிசுத்த வேதாகமம்"),
+            tr("Bible Stories", "வேதாகமக் கதைகள்"), tr("Prayer", "ஜெபம்"), tr("My Notes", "என் குறிப்புகள்"),
         )
         Scaffold(
             topBar = {
@@ -91,8 +120,8 @@ fun AppRoot(initialTab: Int) {
                 NavigationBar {
                     val items = listOf(
                         Icons.Filled.Today to tr("Today", "இன்று"),
-                        Icons.AutoMirrored.Filled.MenuBook to tr("Verses", "வசனங்கள்"),
-                        Icons.Filled.School to tr("Learn", "கற்றல்"),
+                        Icons.AutoMirrored.Filled.MenuBook to tr("Bible", "வேதாகமம்"),
+                        Icons.Filled.AutoStories to tr("Stories", "கதைகள்"),
                         Icons.Filled.VolunteerActivism to tr("Pray", "ஜெபம்"),
                         Icons.Filled.EditNote to tr("Notes", "குறிப்புகள்"),
                     )
@@ -108,16 +137,31 @@ fun AppRoot(initialTab: Int) {
             Box(Modifier.padding(pad).fillMaxSize()) {
                 when (tab) {
                     Tabs.TODAY -> TodayScreen(state, settings,
-                        onLearn = { learnVerseId = null; tab = Tabs.LEARN }, onPray = { tab = Tabs.PRAY })
-                    Tabs.VERSES -> VersesScreen(state, settings) { openVerseId = it }
-                    Tabs.LEARN -> LearnScreen(state, settings, learnVerseId)
+                        onLearn = { learnVerseId = null; sub = SUB_LEARN },
+                        onPray = { tab = Tabs.PRAY },
+                        onVerses = { sub = SUB_VERSES },
+                        onStory = { openStoryId = it },
+                        onBible = { tab = Tabs.BIBLE })
+                    Tabs.BIBLE -> BibleScreen(state, settings, bibleTarget) { bibleTarget = null }
+                    Tabs.STORIES -> StoriesScreen(state, settings) { openStoryId = it }
                     Tabs.PRAY -> PrayScreen(state, settings)
                     Tabs.NOTES -> NotesScreen(state, settings) { editing = it }
                 }
             }
         }
-        BackHandler(enabled = tab != Tabs.TODAY) { tab = Tabs.TODAY }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SubPage(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
+    BackHandler(onBack = onBack)
+    Scaffold(topBar = {
+        TopAppBar(
+            title = { Text(title) },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+        )
+    }) { pad -> Box(Modifier.padding(pad).fillMaxSize()) { content() } }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

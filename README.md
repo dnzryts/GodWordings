@@ -6,12 +6,12 @@ A daily Bible companion: a verse shown over a picture every day, memorization pr
 
 | Tab | What it does |
 |---|---|
-| **Today / இன்று** | Personal greeting with your name, today's verse on an illustrated picture card, "thought for today", favourite and share buttons |
-| **Verses / வசனங்கள்** | All verses, filtered by topic (Love, Faith, Hope, Peace, Strength, Guidance, Comfort, Praise) or by favourites |
-| **Learn / கற்றல்** | Memorize mode: 4 levels that hide more and more words (Tamil-aware first-letter hints); tap a hidden word to peek |
-| **Pray / ஜெபம்** | Several daily prayer reminder times, a 4-step guided prayer (A.C.T.S.), the Lord's Prayer, and prayer tips |
+| **Today / இன்று** | Greeting with your name, today's verse on a picture card, thought for today, Bible story of the day, shortcuts to Memorize, Pray, Verse collection and Bible |
+| **Bible / வேதாகமம்** | Full Bible, Old & New Testament (66 books). English KJV; Tamil Union Version or IRV (switchable). Chapter picker, font size, parallel English + Tamil, verse share/copy, whole-Bible search |
+| **Stories / கதைகள்** | 35 Bible stories (18 OT, 17 NT) with Gustave Doré engravings, the people involved, key verse, a lesson, and "Read the full story in the Bible" |
+| **Pray / ஜெபம்** | Daily prayer reminder times, 4-step guided prayer (A.C.T.S.), the Lord's Prayer, prayer tips |
 | **Notes / குறிப்புகள்** | Sermon notes (preacher, church, scripture, key points) and prayer requests you can mark as answered |
-| **Profile** (top-right icon) | Name, church/parish, pastor/father, baptism date, life verse, stats, language, "show both languages", daily verse time |
+| **Profile** (top-right icon) | Name, church, pastor/father, baptism date, life verse, stats, language, Tamil Bible version, daily verse time, About |
 
 - The **தமிழ் / EN** button in the top bar switches the language instantly.
 - **Notifications:** the daily verse at your chosen time, plus a reminder at each prayer time. Tapping a notification opens Today or Pray.
@@ -51,6 +51,17 @@ The daily verse cycles through the list by day of year, so adding up to 366 vers
 ## Pictures
 
 The backgrounds (sunrise, mountains, sea, night sky, meadow) are drawn in code, so they need no image files and raise no licensing questions. Each topic picks a scene in `verses.json`. To use real photos, add images to `res/drawable/` and replace `SceneBackground` in `ui/Scenes.kt` with an `Image(painterResource(...))`.
+
+## Bible text & picture sources
+
+| Content | Source | Licence |
+|---|---|---|
+| English KJV | github.com/thiagobodruk/bible | Public domain |
+| Tamil Union Version | github.com/aruljohn/Bible-tamil | © Bible Society of India — get permission before publishing on the Play Store |
+| Tamil IRV | github.com/FreeBiblesIndia/Tamil_Bible | CC BY-SA 4.0 — attribution: "Original work available at http://www.freebiblesindia.in" |
+| Story pictures | Gustave Doré, *La Grande Bible de Tours* (1866), via Project Gutenberg #8710 | Public domain |
+
+Data lives in `app/src/main/assets/bible/<kjv|tauv|tairv>/NN.json` (one file per book: a list of chapters, each a list of verses) and `assets/stories/`.
 
 ## ⚠️ Before publishing
 

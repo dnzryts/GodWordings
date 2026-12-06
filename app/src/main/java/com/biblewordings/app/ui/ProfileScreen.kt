@@ -110,7 +110,15 @@ fun ProfileScreen(state: AppState, s: Settings, onClose: () -> Unit) {
                 SegmentedButton(s.lang == Lang.EN, { state.setLang(Lang.EN) }, SegmentedButtonDefaults.itemShape(0, 2)) { Text("English") }
                 SegmentedButton(s.lang == Lang.TA, { state.setLang(Lang.TA) }, SegmentedButtonDefaults.itemShape(1, 2)) { Text("தமிழ்") }
             }
-            SettingSwitch(tr("Show both languages on verses", "வசனங்களை இரு மொழிகளிலும் காட்டு"), s.showBoth) { state.setShowBoth(it) }
+            SettingSwitch(tr("Show both languages (verses & Bible)", "இரு மொழிகளிலும் காட்டு (வசனம் & வேதம்)"), s.showBoth) { state.setShowBoth(it) }
+            Text(tr("Tamil Bible version", "தமிழ் வேதாகமப் பதிப்பு"), style = MaterialTheme.typography.labelLarge)
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                listOf(com.biblewordings.app.data.Translation.TA_UV, com.biblewordings.app.data.Translation.TA_IRV).forEachIndexed { i, t ->
+                    SegmentedButton(s.tamilBible == t, { state.setTamilBible(t) }, SegmentedButtonDefaults.itemShape(i, 2)) {
+                        Text(if (i == 0) "Union (UV)" else "IRV")
+                    }
+                }
+            }
 
             HorizontalDivider()
             SectionTitle(tr("Daily verse notification", "தினசரி வசன அறிவிப்பு"))
@@ -147,8 +155,8 @@ fun ProfileScreen(state: AppState, s: Settings, onClose: () -> Unit) {
             }
             Spacer(Modifier.height(16.dp))
             Text(
-                tr("Scripture: English — King James Version (public domain). Tamil — Bible Society of India Union Version.",
-                   "வேதம்: ஆங்கிலம் — கிங் ஜேம்ஸ் பதிப்பு. தமிழ் — இந்திய வேதாகமச் சங்கம் (யூனியன் பதிப்பு)."),
+                tr("Scripture: English — King James Version (public domain). Tamil — Union Version (© Bible Society of India) and Indian Revised Version (CC BY-SA 4.0, freebiblesindia.in). Story pictures — Gustave Doré engravings (1866, public domain).",
+                   "வேதம்: ஆங்கிலம் — கிங் ஜேம்ஸ் பதிப்பு. தமிழ் — யூனியன் பதிப்பு (© இந்திய வேதாகமச் சங்கம்), இந்திய திருத்திய பதிப்பு (CC BY-SA 4.0, freebiblesindia.in). கதைப் படங்கள் — குஸ்டாவ் டோரே (1866)."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

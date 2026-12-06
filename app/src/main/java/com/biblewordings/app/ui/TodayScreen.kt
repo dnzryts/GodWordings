@@ -12,6 +12,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -31,7 +36,10 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
-fun TodayScreen(state: AppState, s: Settings, onLearn: () -> Unit, onPray: () -> Unit) {
+fun TodayScreen(
+    state: AppState, s: Settings,
+    onLearn: () -> Unit, onPray: () -> Unit, onVerses: () -> Unit, onStory: (Int) -> Unit, onBible: () -> Unit,
+) {
     val ctx = LocalContext.current
     val verse = state.verses.verseFor()
     val topic = state.verses.topicOf(verse)
@@ -86,6 +94,38 @@ fun TodayScreen(state: AppState, s: Settings, onLearn: () -> Unit, onPray: () ->
                 Text(tr("Pray now", "இப்போது ஜெபி"))
             }
         }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth()) {
+            FilledTonalButton(onClick = onVerses, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Filled.Favorite, null); Spacer(Modifier.width(6.dp))
+                Text(tr("Verse collection", "வசனத் தொகுப்பு"), maxLines = 1)
+            }
+            Spacer(Modifier.width(12.dp))
+            FilledTonalButton(onClick = onBible, modifier = Modifier.weight(1f)) {
+                Icon(Icons.AutoMirrored.Filled.MenuBook, null); Spacer(Modifier.width(6.dp))
+                Text(tr("Read Bible", "வேதம் வாசி"), maxLines = 1)
+            }
+        }
+
+        // Story of the day
+        val stories = state.stories.stories
+        val story = stories[(LocalDate.now().dayOfYear - 1) % stories.size]
+        Spacer(Modifier.height(20.dp))
+        Text("📜 " + tr("Bible story of the day", "இன்றைய வேதாகமக் கதை"), fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        Card(Modifier.fillMaxWidth().clickable { onStory(story.id) }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AssetImage("stories/img/" + story.image, story.title(s.lang), Modifier.size(width = 96.dp, height = 120.dp))
+                Column(Modifier.padding(12.dp).weight(1f)) {
+                    Text(story.title(s.lang), fontWeight = FontWeight.Bold)
+                    Text(story.people(s.lang), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(4.dp))
+                    Text(story.lesson(s.lang), style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                }
+            }
+        }
+
         if (s.profile.lifeVerse.isNotBlank()) {
             Spacer(Modifier.height(16.dp))
             Text(tr("My life verse", "என் வாழ்க்கை வசனம்"), style = MaterialTheme.typography.labelLarge)
