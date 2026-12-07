@@ -1,5 +1,7 @@
 package com.biblewordings.app.ui
 
+import kotlinx.coroutines.flow.drop
+import androidx.compose.material.icons.filled.MoreHoriz
 import android.content.ClipData
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.size
@@ -153,7 +155,18 @@ fun BibleScreen(
     immersive: Boolean, onImmersive: (Boolean) -> Unit,
 ) {
     var mode by rememberSaveable { mutableIntStateOf(MODE_READ) }
-    var pickBook by rememberSaveable { mutableIntStateOf(s.readBook) }
+    // The reader's position lives here (and is saved in the background), so a jump from a story,
+    // plan or search can never be overwritten by an older saved position.
+    val startAt = target?.takeIf { it.page == PAGE_READ && it.book in 1..66 }
+    var posBook by rememberSaveable { mutableIntStateOf(startAt?.book ?: s.readBook) }
+    var posChapter by rememberSaveable { mutableIntStateOf(startAt?.chapter ?: s.readChapter) }
+    fun goTo(book: Int, chapter: Int) {
+        if (book !in 1..66) return
+        posBook = book
+        posChapter = chapter.coerceIn(1, state.bible.book(book).chapters)
+        state.setReadPos(posBook, posChapter)
+    }
+    var pickBook by rememberSaveable { mutableIntStateOf(posBook) }
     var highlight by rememberSaveable { mutableIntStateOf(0) }
     var planId by rememberSaveable { mutableStateOf("") }
 
@@ -163,7 +176,7 @@ fun BibleScreen(
                 PAGE_PLANS -> mode = MODE_PLANS
                 PAGE_MARKS -> mode = MODE_MARKS
                 else -> {
-                    state.setReadPos(target.book, target.chapter)
+                    goTo(target.book, target.chapter)
                     highlight = target.verse
                     mode = MODE_READ
                 }
@@ -181,7 +194,7 @@ fun BibleScreen(
     BackHandler(enabled = mode == MODE_READ && immersive) { onImmersive(false) }
 
     fun open(book: Int, chapter: Int, verse: Int = 0) {
-        state.setReadPos(book, chapter); highlight = verse; mode = MODE_READ
+        goTo(book, chapter); highlight = verse; mode = MODE_READ
     }
 
     if (mode != MODE_READ && immersive) LaunchedEffect(Unit) { onImmersive(false) }
@@ -192,9 +205,10 @@ fun BibleScreen(
         MODE_PLANS -> PlansPane(state, s, onOpenPlan = { planId = it; mode = MODE_PLAN }, onBack = { mode = MODE_READ })
         MODE_PLAN -> PlanDetailPane(state, s, planId, onRead = { b, c -> open(b, c) }, onBack = { mode = MODE_PLANS })
         MODE_MARKS -> MarksPane(state, s, onOpen = { b, c, v -> open(b, c, v) }, onBack = { mode = MODE_READ })
-        else -> Reader(state, s, highlight, immersive, onImmersive,
+        else -> Reader(state, s, posBook, posChapter, { b, c -> if (b != posBook || c != posChapter) goTo(b, c) },
+            highlight, immersive, onImmersive,
             onBooks = { mode = MODE_BOOKS },
-            onChapters = { pickBook = s.readBook; mode = MODE_CHAPTERS },
+            onChapters = { pickBook = posBook; mode = MODE_CHAPTERS },
             onSearch = { mode = MODE_SEARCH },
             onPlans = { mode = MODE_PLANS },
             onMarks = { mode = MODE_MARKS })
@@ -260,11 +274,12 @@ private fun ImmersiveEffect(on: Boolean) {
  */
 @Composable
 private fun Reader(
-    state: AppState, s: Settings, highlight: Int, immersive: Boolean, onImmersive: (Boolean) -> Unit,
+    state: AppState, s: Settings, posBook: Int, posChapter: Int, onSettled: (Int, Int) -> Unit,
+    highlight: Int, immersive: Boolean, onImmersive: (Boolean) -> Unit,
     onBooks: () -> Unit, onChapters: () -> Unit, onSearch: () -> Unit, onPlans: () -> Unit, onMarks: () -> Unit,
 ) {
     val pages = state.bible.pages
-    val startPage = remember { state.bible.pageOf(s.readBook, s.readChapter) }
+    val startPage = remember { state.bible.pageOf(posBook, posChapter) }
     val pager = rememberPagerState(initialPage = startPage) { pages.size }
     val scope = rememberCoroutineScope()
     val paper = PAPER[s.readerTheme.coerceIn(0, 2)]
@@ -274,15 +289,16 @@ private fun Reader(
     LaunchedEffect(immersive) { controls = !immersive }
 
     // Follow position changes from outside (book list, stories, search)…
-    LaunchedEffect(s.readBook, s.readChapter) {
-        val target = state.bible.pageOf(s.readBook, s.readChapter)
+    LaunchedEffect(posBook, posChapter) {
+        val target = state.bible.pageOf(posBook, posChapter)
         if (pager.currentPage != target) pager.scrollToPage(target)
     }
     // …and save where the reader settles.
     LaunchedEffect(pager) {
-        snapshotFlow { pager.settledPage }.collect { p ->
+        // Only pages the reader actually swiped to: skip the first value (the page we opened on).
+        snapshotFlow { pager.settledPage }.drop(1).collect { p ->
             val (b, c) = pages[p]
-            state.setReadPos(b, c)
+            onSettled(b, c)
         }
     }
 
@@ -320,7 +336,7 @@ private fun Reader(
                         alpha = 1f - 0.35f * a
                     }.background(paper.bg)
                 ) {
-                    ChapterPage(state, s, b, c, if (b == s.readBook && c == s.readChapter) highlight else 0, paper,
+                    ChapterPage(state, s, b, c, if (b == posBook && c == posChapter) highlight else 0, paper,
                         onTap = { if (immersive) controls = !controls })
                 }
             }
@@ -331,6 +347,13 @@ private fun Reader(
                     onFont = { state.setReaderFont(s.readerFontSp + it) },
                     onTheme = { state.setReaderTheme(s.readerTheme + 1) })
             }
+        }
+        if (immersive && !controls) {
+            IconButton(
+                onClick = { controls = true },
+                modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp)
+                    .clip(CircleShape).background(paper.sub.copy(alpha = 0.18f)),
+            ) { Icon(Icons.Filled.MoreHoriz, tr("Show controls", "கட்டுப்பாடுகளைக் காட்டு"), tint = paper.text) }
         }
     }
 }
@@ -442,7 +465,7 @@ private fun ChapterPage(
         modifier = Modifier.fillMaxSize(),
     ) {
         item {
-            Column(Modifier.fillMaxWidth().padding(bottom = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxWidth().clickable { onTap() }.padding(bottom = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(book.name(s.lang).uppercase(), color = paper.sub, letterSpacing = 2.sp, fontSize = 13.sp)
                 Text("$chapter", color = paper.accent, fontSize = 44.sp, fontFamily = serif, fontWeight = FontWeight.Light)
             }
@@ -461,7 +484,7 @@ private fun ChapterPage(
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(bg)
                     .combinedClickable(
-                        onClick = { if (selected != 0) selected = 0 else onTap() },
+                        onClick = { selected = if (isSel) 0 else n },
                         onLongClick = { selected = if (isSel) 0 else n },
                     )
                     .padding(horizontal = 4.dp, vertical = 3.dp)
@@ -512,7 +535,7 @@ private fun ChapterPage(
                 Text("❦", color = paper.sub, fontSize = 20.sp)
                 Spacer(Modifier.height(6.dp))
                 Text(tr("Swipe ← for the next chapter", "அடுத்த அதிகாரத்துக்கு ← தள்ளவும்"), color = paper.sub, fontSize = 13.sp)
-                Text(tr("Long-press a verse to share or copy", "பகிர/நகலெடுக்க வசனத்தை நீண்ட நேரம் அழுத்தவும்"), color = paper.sub, fontSize = 12.sp)
+                Text(tr("Tap a verse to highlight, bookmark, share or copy", "வண்ணமிட, புத்தகக்குறியிட, பகிர அல்லது நகலெடுக்க வசனத்தைத் தொடவும்"), color = paper.sub, fontSize = 12.sp)
                 Spacer(Modifier.height(10.dp))
                 Text(sourceNote(s.bible), color = paper.sub, fontSize = 11.sp)
             }

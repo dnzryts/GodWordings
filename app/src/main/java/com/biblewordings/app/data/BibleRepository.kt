@@ -67,8 +67,15 @@ class BibleRepository private constructor(private val context: Context) {
         loadBook(t, book).getOrNull(chapter - 1) ?: emptyList()
     }
 
-    suspend fun verse(t: Translation, book: Int, chapter: Int, verse: Int): String =
-        chapter(t, book, chapter).getOrNull(verse - 1) ?: ""
+    suspend fun verse(t: Translation, book: Int, chapter: Int, verse: Int): String {
+        val ch = chapter(t, book, chapter)
+        // Some translations join a verse to the one before it (e.g. "5-6"); use that text then.
+        for (v in verse downTo (verse - 3).coerceAtLeast(1)) {
+            val text = ch.getOrNull(v - 1)
+            if (!text.isNullOrBlank()) return text
+        }
+        return if (t != Translation.KJV && t.lang == Lang.TA) verse(Translation.TA_UV.takeIf { it != t } ?: Translation.KJV, book, chapter, verse) else ""
+    }
 
     /** Plain substring search, Old Testament to New. Stops after [limit] hits. */
     suspend fun search(t: Translation, query: String, testament: Boolean? = null, limit: Int = 300): List<SearchHit> =
