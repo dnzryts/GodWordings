@@ -16,16 +16,18 @@ class ReminderWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
 
     override suspend fun doWork(): Result {
         val ctx = applicationContext
-        val s = Prefs(ctx).current()
-        val verse = DailyVerses.verse(ctx, s.tamilBible)
+        if (com.biblewordings.app.platform.AppFiles.dir.isEmpty()) com.biblewordings.app.platform.AppFiles.dir = ctx.filesDir.absolutePath
+        com.biblewordings.app.data.AppData.load()
+        val s = Prefs().current()
+        val verse = DailyVerses.verse(s.tamilBible)
         val name = s.profile.name.ifBlank { null }
 
         when (inputData.getString(KEY_KIND)) {
             KIND_VERSE -> {
                 val title = if (s.lang == Lang.TA) "இன்றைய வசனம் • ${verse.refTa}" else "Today's verse • ${verse.refEn}"
                 // Add today's reading for any active plan.
-                val bible = BibleRepository.get(ctx)
-                val readings = ProgressRepository.get(ctx).state.value.plans.values.mapNotNull { st ->
+                val bible = BibleRepository
+                val readings = ProgressRepository.state.value.plans.values.mapNotNull { st ->
                     val plan = Plans.byId(bible, st.planId) ?: return@mapNotNull null
                     val day = st.today(plan.days.size)
                     if (day in st.done) null else Plans.label(bible, plan.days[day - 1], s.lang)
@@ -36,7 +38,7 @@ class ReminderWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
                 VerseWidget.update(ctx)
             }
             KIND_VIDEOS -> {
-                val repo = com.biblewordings.app.video.VideoRepository.get(ctx)
+                val repo = com.biblewordings.app.video.VideoRepository
                 repo.refresh()
                 val fresh = repo.takeNewSinceLastCheck().take(3)
                 fresh.forEachIndexed { i, v ->
@@ -47,10 +49,10 @@ class ReminderWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
             }
             KIND_CHURCH -> {
                 val id = inputData.getLong(KEY_ID, 0)
-                val sv = com.biblewordings.app.data.ChurchRepository.get(ctx).services.value.firstOrNull { it.id == id }
+                val sv = com.biblewordings.app.data.ChurchRepository.services.value.firstOrNull { it.id == id }
                     ?: return Result.success()
                 val ta = s.lang == Lang.TA
-                val at = com.biblewordings.app.ui.label12(sv.time)
+                val at = com.biblewordings.app.platform.Time.label12(sv.time)
                 val title = "⛪ " + sv.title + (if (ta) " — $at" else " at $at")
                 val whenText = when (sv.remind) {
                     0 -> if (ta) "இப்போது தொடங்குகிறது" else "Starting now"

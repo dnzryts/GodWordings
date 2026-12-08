@@ -1,0 +1,266 @@
+package com.biblewordings.app.ui
+
+import androidx.compose.ui.text.rememberTextMeasurer
+import com.biblewordings.app.share.ShareCards
+import com.biblewordings.app.platform.LocalPlatform
+import com.biblewordings.app.platform.Platform
+import com.biblewordings.app.platform.Time
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Bookmarks
+import androidx.compose.material.icons.filled.EventNote
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.VolunteerActivism
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.biblewordings.app.data.DailyVerses
+import com.biblewordings.app.data.Lang
+import com.biblewordings.app.data.Plans
+import com.biblewordings.app.data.Settings
+import com.biblewordings.app.data.Verse
+import kotlinx.coroutines.launch
+
+@Composable
+fun TodayScreen(
+    state: AppState, s: Settings,
+    onLearn: () -> Unit, onPray: () -> Unit, onVerses: () -> Unit, onStory: (Int) -> Unit,
+    onBible: () -> Unit, onBibleAt: (Int, Int) -> Unit, onPlans: () -> Unit, onMarks: () -> Unit,
+    onChurch: () -> Unit, onVideo: (String) -> Unit, onVideos: () -> Unit,
+) {
+    val platform = LocalPlatform.current
+    val scope = rememberCoroutineScope()
+    val ref = state.daily.refFor()
+    val verse by produceState<Verse?>(null, s.tamilBible, ref) { value = DailyVerses.verse(s.tamilBible) }
+    val topic = state.verses.topics[ref.topic] ?: state.verses.topics.values.first()
+    val marks by state.marks.marks.collectAsState()
+    val progress by state.progress.state.collectAsState()
+    val bookmarked = marks[com.biblewordings.app.data.Mark.keyOf(ref.book, ref.chapter, ref.v1)]?.bookmark == true
+
+    val hour = Time.hour()
+    val greet = when {
+        hour < 12 -> tr("Good morning", "காலை வணக்கம்")
+        hour < 17 -> tr("Good afternoon", "மதிய வணக்கம்")
+        else -> tr("Good evening", "மாலை வணக்கம்")
+    }
+    val name = s.profile.name.ifBlank { null }
+    val date = Time.longDate(Time.today(), s.lang == Lang.TA)
+    val tm = rememberTextMeasurer()
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(date, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text(greet + (name?.let { ", $it" } ?: "") + " 🙏",
+                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            }
+            val streak = progress.streak
+            if (streak > 0) {
+                Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(50)) {
+                    Text("🔥 " + tr("$streak day" + if (streak == 1) "" else "s", "$streak நாள்"),
+                        Modifier.padding(horizontal = 12.dp, vertical = 6.dp), fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+        if (progress.streak == 0) {
+            Text(tr("Read a chapter or pray today to start a streak.", "இன்று ஒரு அதிகாரம் வாசித்து அல்லது ஜெபித்து தொடர்ச்சியைத் தொடங்குங்கள்."),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.height(16.dp))
+
+        val v = verse
+        if (v == null) {
+            Box(Modifier.fillMaxWidth().height(420.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        } else {
+            VerseCard(
+                v, topic, s.lang, s.showBoth,
+                isFavorite = bookmarked,
+                onFavorite = { state.toggleBookmark(ref.book, ref.chapter, ref.v1) },
+                onShare = {
+                    scope.launch {
+                        val path = ShareCards.verseCard(tm, v.text(s.lang), v.ref(s.lang), topic.scene, s.lang == Lang.TA)
+                        platform.shareFile(path, "image/png", "“${v.text(s.lang)}” — ${v.ref(s.lang)}")
+                    }
+                },
+                minHeight = 420.dp,
+                modifier = Modifier.clickable { onBibleAt(ref.book, ref.chapter) },
+            )
+        }
+
+        Spacer(Modifier.height(16.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+            Column(Modifier.padding(16.dp)) {
+                Text("✨ " + tr("Thought for today", "இன்றைய சிந்தனை"), fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                Text(topic.thought(s.lang))
+            }
+        }
+
+        // Next church service
+        val services by state.church.services.collectAsState()
+        val next = services.mapNotNull { sv -> sv.nextAt()?.let { sv to it } }.minByOrNull { it.second }?.first
+        Spacer(Modifier.height(16.dp))
+        Card(Modifier.fillMaxWidth().clickable { onChurch() }) {
+            Row(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("⛪ " + tr("Next church service", "அடுத்த ஆராதனை"), style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary)
+                    if (next == null) {
+                        Text(tr("Add your church timings", "உங்கள் ஆலய நேரங்களைச் சேர்க்கவும்"), fontWeight = FontWeight.Medium)
+                    } else {
+                        Text(next.title, fontWeight = FontWeight.Bold)
+                        Text(whenLabel(next, s.lang), style = MaterialTheme.typography.bodySmall)
+                        if (next.church.isNotBlank()) Text(next.church, style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                if (next != null && next.hasPlace) TextButton(onClick = { platform.openUrl(next.directionsUrl()) }) {
+                    Text(tr("Directions", "வழி"))
+                }
+            }
+        }
+
+        // Latest video from followed channels
+        val videos by state.videos.videos.collectAsState()
+        val channels by state.videos.channels.collectAsState()
+        val latest = videos.firstOrNull()
+        Spacer(Modifier.height(16.dp))
+        Card(Modifier.fillMaxWidth().clickable { if (latest != null) onVideo(latest.id) else onVideos() }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (latest != null) {
+                    coil3.compose.AsyncImage(latest.thumb, null, Modifier.size(width = 128.dp, height = 72.dp),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                }
+                Column(Modifier.padding(12.dp).weight(1f)) {
+                    Text("▶ " + tr("Latest sermon video", "சமீபத்திய பிரசங்க வீடியோ"), style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary)
+                    if (latest != null) {
+                        Text(latest.title, fontWeight = FontWeight.Medium, maxLines = 2,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Text(latest.channelTitle + " · " + relativeTime(latest, s.lang), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    } else {
+                        Text(if (channels.isEmpty()) tr("Add your church's YouTube channel", "உங்கள் சபையின் YouTube சேனலைச் சேர்க்கவும்")
+                            else tr("Open Sermons to load videos", "வீடியோக்களை ஏற்ற பிரசங்கம் பகுதியைத் திறக்கவும்"), fontWeight = FontWeight.Medium)
+                    }
+                }
+            }
+        }
+
+        // Today's reading for each active plan
+        val active = progress.plans.values.toList()
+        if (active.isNotEmpty()) {
+            Spacer(Modifier.height(20.dp))
+            Text("📅 " + tr("Today's reading", "இன்றைய வாசிப்பு"), fontWeight = FontWeight.SemiBold)
+            active.forEach { st ->
+                val plan = Plans.byId(state.bible, st.planId) ?: return@forEach
+                val day = st.today(plan.days.size)
+                val reading = plan.days[day - 1]
+                Spacer(Modifier.height(8.dp))
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 8.dp)) {
+                        Text(plan.name(s.lang) + " · " + tr("Day $day of ${plan.days.size}", "நாள் $day / ${plan.days.size}"),
+                            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(Plans.label(state.bible, reading, s.lang), Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                            Checkbox(day in st.done, { state.setPlanDay(plan.id, day, it) })
+                        }
+                        LinearProgressIndicator(progress = { st.done.size / plan.days.size.toFloat() }, modifier = Modifier.fillMaxWidth().padding(end = 8.dp))
+                        TextButton(onClick = { onBibleAt(reading.first().first, reading.first().second) }) {
+                            Text(tr("Start reading", "வாசிக்கத் தொடங்கு"))
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth()) {
+            FilledTonalButton(onClick = onLearn, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Filled.School, null); Spacer(Modifier.width(6.dp)); Text(tr("Memorize", "மனப்பாடம்"), maxLines = 1)
+            }
+            Spacer(Modifier.width(12.dp))
+            FilledTonalButton(onClick = onPray, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Filled.VolunteerActivism, null); Spacer(Modifier.width(6.dp)); Text(tr("Pray now", "இப்போது ஜெபி"), maxLines = 1)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth()) {
+            FilledTonalButton(onClick = onPlans, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Filled.EventNote, null); Spacer(Modifier.width(6.dp)); Text(tr("Reading plans", "வாசிப்புத் திட்டம்"), maxLines = 1)
+            }
+            Spacer(Modifier.width(12.dp))
+            FilledTonalButton(onClick = onMarks, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Filled.Bookmarks, null); Spacer(Modifier.width(6.dp)); Text(tr("My highlights", "என் குறிப்புகள்"), maxLines = 1)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth()) {
+            FilledTonalButton(onClick = onVerses, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Filled.Favorite, null); Spacer(Modifier.width(6.dp)); Text(tr("Verse collection", "வசனத் தொகுப்பு"), maxLines = 1)
+            }
+            Spacer(Modifier.width(12.dp))
+            FilledTonalButton(onClick = onBible, modifier = Modifier.weight(1f)) {
+                Icon(Icons.AutoMirrored.Filled.MenuBook, null); Spacer(Modifier.width(6.dp)); Text(tr("Read Bible", "வேதம் வாசி"), maxLines = 1)
+            }
+        }
+
+        // Story of the day
+        val stories = state.stories.stories
+        val story = stories[(Time.today().dayOfYear - 1) % stories.size]
+        Spacer(Modifier.height(20.dp))
+        Text("📜 " + tr("Bible story of the day", "இன்றைய வேதாகமக் கதை"), fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        Card(Modifier.fillMaxWidth().clickable { onStory(story.id) }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AssetImage("stories/img/" + story.image, story.title(s.lang), Modifier.size(width = 96.dp, height = 120.dp))
+                Column(Modifier.padding(12.dp).weight(1f)) {
+                    Text(story.title(s.lang), fontWeight = FontWeight.Bold)
+                    Text(story.people(s.lang), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(4.dp))
+                    Text(story.lesson(s.lang), style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                }
+            }
+        }
+
+        if (s.profile.lifeVerse.isNotBlank()) {
+            Spacer(Modifier.height(16.dp))
+            Text(tr("My life verse", "என் வாழ்க்கை வசனம்"), style = MaterialTheme.typography.labelLarge)
+            Text(s.profile.lifeVerse, fontWeight = FontWeight.Medium)
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+}

@@ -1,0 +1,58 @@
+package com.biblewordings.app.platform
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+
+/** One entry in an exported notes PDF. */
+data class PdfEntry(val heading: String, val body: String)
+
+/**
+ * Everything that differs between Android and iPhone. Each platform provides one implementation;
+ * the shared screens call it through [LocalPlatform] (UI) or [Platform.services] (background code).
+ */
+interface PlatformServices {
+    val isIos: Boolean
+    val appVersion: String
+
+    // Sharing and links
+    fun shareText(text: String)
+    fun shareFile(path: String, mime: String, text: String? = null)
+    fun openUrl(url: String)
+    fun toast(message: String)
+
+    // Reminders, widget
+    fun syncReminders()
+    fun updateWidget()
+
+    // Device features
+    fun canUseAppLock(): Boolean
+    fun authenticate(title: String, subtitle: String, onResult: (Boolean) -> Unit)
+    fun addToCalendar(title: String, location: String, beginMillis: Long, weeklyDays: List<Int>)
+    fun requestLocation(onResult: (lat: Double?, lng: Double?) -> Unit)
+    fun pickImage(onResult: (ByteArray?) -> Unit)
+    fun takePhoto(onResult: (ByteArray?) -> Unit)
+    fun saveFile(suggestedName: String, mime: String, bytes: ByteArray, onDone: (Boolean) -> Unit)
+    fun openFile(onResult: (ByteArray?) -> Unit)
+
+    // Images and documents
+    fun encodePng(image: ImageBitmap): ByteArray
+    fun squareJpeg(bytes: ByteArray, size: Int): ByteArray?
+    fun decodeImage(bytes: ByteArray): ImageBitmap?
+    fun writeNotesPdf(path: String, title: String, entries: List<PdfEntry>): Boolean
+
+    fun exitApp()
+
+    // UI pieces that must be native
+    @Composable fun VideoPlayer(id: String, modifier: Modifier, onError: () -> Unit)
+    @Composable fun Immersive(on: Boolean)
+    @Composable fun BackHandler(enabled: Boolean, onBack: () -> Unit)
+}
+
+val LocalPlatform = staticCompositionLocalOf<PlatformServices> { error("PlatformServices not provided") }
+
+/** For code outside composition (repositories, background jobs). Set at startup. */
+object Platform {
+    lateinit var services: PlatformServices
+}
