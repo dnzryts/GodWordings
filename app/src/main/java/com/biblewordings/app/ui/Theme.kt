@@ -44,4 +44,5 @@ object Tabs {
     const val STORIES = 2
     const val PRAY = 3
     const val NOTES = 4
+    const val SERMONS = 4
 }

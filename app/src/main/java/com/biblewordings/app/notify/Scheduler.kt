@@ -31,6 +31,18 @@ object Scheduler {
             scheduleDaily(context, PRAYER_PREFIX + t, t, ReminderWorker.KIND_PRAYER, TAG_PRAYER)
         }
         syncChurch(context, com.biblewordings.app.data.ChurchRepository.get(context).services.value)
+        syncVideos(context, s.videoAlerts && com.biblewordings.app.video.VideoRepository.get(context).channels.value.isNotEmpty())
+    }
+
+    /** Checks followed YouTube channels for new videos every 6 hours (only on a network). */
+    fun syncVideos(context: Context, on: Boolean) {
+        val wm = WorkManager.getInstance(context)
+        if (!on) { wm.cancelUniqueWork("yt_check"); return }
+        val req = PeriodicWorkRequestBuilder<ReminderWorker>(6, TimeUnit.HOURS)
+            .setConstraints(androidx.work.Constraints.Builder().setRequiredNetworkType(androidx.work.NetworkType.CONNECTED).build())
+            .setInputData(workDataOf(ReminderWorker.KEY_KIND to ReminderWorker.KIND_VIDEOS))
+            .build()
+        wm.enqueueUniquePeriodicWork("yt_check", ExistingPeriodicWorkPolicy.KEEP, req)
     }
 
     private const val TAG_CHURCH = "church_reminder"

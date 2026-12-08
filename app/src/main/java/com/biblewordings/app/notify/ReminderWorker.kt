@@ -35,6 +35,16 @@ class ReminderWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
                 Notifications.show(ctx, 1000, Notifications.CH_VERSE, title, verse.text(s.lang) + extra, Tabs.TODAY)
                 VerseWidget.update(ctx)
             }
+            KIND_VIDEOS -> {
+                val repo = com.biblewordings.app.video.VideoRepository.get(ctx)
+                repo.refresh()
+                val fresh = repo.takeNewSinceLastCheck().take(3)
+                fresh.forEachIndexed { i, v ->
+                    Notifications.show(ctx, 5000 + i, Notifications.CH_VIDEOS,
+                        "▶ " + (if (s.lang == Lang.TA) "புதிய வீடியோ · " else "New video · ") + v.channelTitle,
+                        v.title, Tabs.SERMONS)
+                }
+            }
             KIND_CHURCH -> {
                 val id = inputData.getLong(KEY_ID, 0)
                 val sv = com.biblewordings.app.data.ChurchRepository.get(ctx).services.value.firstOrNull { it.id == id }
@@ -74,6 +84,7 @@ class ReminderWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         const val KIND_VERSE = "verse"
         const val KIND_PRAYER = "prayer"
         const val KIND_CHURCH = "church"
+        const val KIND_VIDEOS = "videos"
         const val KEY_ID = "id"
     }
 }

@@ -59,7 +59,7 @@ fun TodayScreen(
     state: AppState, s: Settings,
     onLearn: () -> Unit, onPray: () -> Unit, onVerses: () -> Unit, onStory: (Int) -> Unit,
     onBible: () -> Unit, onBibleAt: (Int, Int) -> Unit, onPlans: () -> Unit, onMarks: () -> Unit,
-    onChurch: () -> Unit,
+    onChurch: () -> Unit, onVideo: (String) -> Unit, onVideos: () -> Unit,
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -149,6 +149,33 @@ fun TodayScreen(
                 }
                 if (next != null && next.hasPlace) TextButton(onClick = { openDirections(ctx, next) }) {
                     Text(tr("Directions", "வழி"))
+                }
+            }
+        }
+
+        // Latest video from followed channels
+        val videos by state.videos.videos.collectAsState()
+        val channels by state.videos.channels.collectAsState()
+        val latest = videos.firstOrNull()
+        Spacer(Modifier.height(16.dp))
+        Card(Modifier.fillMaxWidth().clickable { if (latest != null) onVideo(latest.id) else onVideos() }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (latest != null) {
+                    coil.compose.AsyncImage(latest.thumb, null, Modifier.size(width = 128.dp, height = 72.dp),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                }
+                Column(Modifier.padding(12.dp).weight(1f)) {
+                    Text("▶ " + tr("Latest sermon video", "சமீபத்திய பிரசங்க வீடியோ"), style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary)
+                    if (latest != null) {
+                        Text(latest.title, fontWeight = FontWeight.Medium, maxLines = 2,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Text(latest.channelTitle + " · " + relativeTime(latest, s.lang), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    } else {
+                        Text(if (channels.isEmpty()) tr("Add your church's YouTube channel", "உங்கள் சபையின் YouTube சேனலைச் சேர்க்கவும்")
+                            else tr("Open Sermons to load videos", "வீடியோக்களை ஏற்ற பிரசங்கம் பகுதியைத் திறக்கவும்"), fontWeight = FontWeight.Medium)
+                    }
                 }
             }
         }

@@ -251,7 +251,7 @@ private fun Context.findActivity(): Activity? {
 
 /** Hides the status & navigation bars and keeps the screen on while reading. */
 @Composable
-private fun ImmersiveEffect(on: Boolean) {
+internal fun ImmersiveEffect(on: Boolean) {
     val view = LocalView.current
     DisposableEffect(on) {
         val window = view.context.findActivity()?.window

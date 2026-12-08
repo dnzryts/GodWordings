@@ -1,5 +1,7 @@
 package com.biblewordings.app.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import android.content.Context
 import com.biblewordings.app.data.Lang
 import com.biblewordings.app.data.Note
@@ -61,6 +63,28 @@ class AppState(private val context: Context, private val scope: CoroutineScope) 
     }
     fun deleteService(id: Long) = scope.launch {
         church.delete(id); Scheduler.syncChurch(context, church.services.value)
+    }
+
+    val videos = com.biblewordings.app.video.VideoRepository.get(context)
+    var videosRefreshing by androidx.compose.runtime.mutableStateOf(false)
+        private set
+    fun refreshVideos(onErrors: (List<String>) -> Unit = {}) = scope.launch {
+        if (videosRefreshing) return@launch
+        videosRefreshing = true
+        val errors = runCatching { videos.refresh() }.getOrDefault(listOf("YouTube"))
+        videosRefreshing = false
+        onErrors(errors)
+    }
+    suspend fun addChannel(input: String) = videos.addChannel(input).also {
+        if (it.isSuccess) Scheduler.syncVideos(context, prefs.current().videoAlerts)
+    }
+    fun removeChannel(key: String) = scope.launch {
+        videos.removeChannel(key)
+        Scheduler.syncVideos(context, prefs.current().videoAlerts && videos.channels.value.isNotEmpty())
+    }
+    fun setVideoAlerts(on: Boolean) = scope.launch {
+        prefs.setVideoAlerts(on)
+        Scheduler.syncVideos(context, on && videos.channels.value.isNotEmpty())
     }
 
     fun saveNote(n: Note) = scope.launch { notes.upsert(n) }

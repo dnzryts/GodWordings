@@ -14,7 +14,8 @@ import java.io.OutputStream
  * highlights/bookmarks/verse notes, reading-plan progress and streak.
  */
 object Backup {
-    private val files = listOf(NotesRepository.FILE, MarksRepository.FILE, ProgressRepository.FILE, ChurchRepository.FILE)
+    private val files = listOf(NotesRepository.FILE, MarksRepository.FILE, ProgressRepository.FILE, ChurchRepository.FILE,
+        com.biblewordings.app.video.VideoRepository.CHANNELS_FILE, com.biblewordings.app.video.VideoRepository.STATE_FILE)
 
     suspend fun export(context: Context, out: OutputStream) = withContext(Dispatchers.IO) {
         val root = JSONObject()
@@ -44,6 +45,7 @@ object Backup {
         MarksRepository.get(context).reload()
         ProgressRepository.get(context).reload()
         ChurchRepository.get(context).reload()
+        com.biblewordings.app.video.VideoRepository.get(context).reload()
         true
     }
 }

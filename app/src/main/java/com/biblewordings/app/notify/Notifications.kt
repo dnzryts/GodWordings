@@ -18,6 +18,7 @@ object Notifications {
     const val CH_VERSE = "daily_verse"
     const val CH_PRAYER = "prayer_time"
     const val CH_CHURCH = "church_service"
+    const val CH_VIDEOS = "new_videos"
     const val EXTRA_OPEN_TAB = "open_tab"
 
     fun createChannels(context: Context) {
@@ -30,6 +31,9 @@ object Notifications {
         )
         nm.createNotificationChannel(
             NotificationChannel(CH_CHURCH, "Church services / ஆலய ஆராதனை", NotificationManager.IMPORTANCE_HIGH)
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CH_VIDEOS, "New videos / புதிய வீடியோக்கள்", NotificationManager.IMPORTANCE_DEFAULT)
         )
     }
 
