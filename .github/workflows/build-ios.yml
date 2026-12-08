@@ -31,7 +31,7 @@ jobs:
           cd iosApp
           xcodebuild -project iosApp.xcodeproj -target iosApp -configuration Debug \
             -sdk iphonesimulator ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO \
-            SYMROOT="$PWD/build" build | tail -40
+            SYMROOT="$PWD/build" build | tail -40; test ${PIPESTATUS[0]} -eq 0
 
       - name: Zip the app (for Appetize.io or an iOS Simulator)
         run: |

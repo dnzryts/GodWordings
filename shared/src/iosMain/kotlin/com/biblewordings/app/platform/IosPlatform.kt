@@ -42,7 +42,6 @@ class IosPlatform : PlatformServices {
     private fun present(items: List<Any>) {
         val vc = topController() ?: return
         val sheet = UIActivityViewController(activityItems = items, applicationActivities = null)
-        sheet.popoverPresentationController?.sourceView = vc.view
         vc.presentViewController(sheet, animated = true, completion = null)
     }
 

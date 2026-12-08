@@ -1,5 +1,6 @@
 package com.biblewordings.app.ui
 
+import coil3.compose.AsyncImage
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.toLocalDateTime

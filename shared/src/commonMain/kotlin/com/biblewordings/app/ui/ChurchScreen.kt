@@ -223,7 +223,7 @@ private fun ServiceEditor(initial: ChurchService, s: Settings, onSave: (ChurchSe
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             SegmentedButton(sv.weekly, { sv = sv.copy(oneDate = "") }, SegmentedButtonDefaults.itemShape(0, 2)) { Text(tr("Every week", "ஒவ்வொரு வாரமும்")) }
             SegmentedButton(!sv.weekly, {
-                if (sv.weekly) sv = sv.copy(oneDate = Time.today().plusDays(1).toString())
+                if (sv.weekly) sv = sv.copy(oneDate = Time.plusDays(Time.today(), 1).toString())
             }, SegmentedButtonDefaults.itemShape(1, 2)) { Text(tr("One time", "ஒரு முறை")) }
         }
         if (sv.weekly) {
