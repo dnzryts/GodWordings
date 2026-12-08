@@ -1,5 +1,24 @@
 package com.biblewordings.app.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import kotlin.math.abs
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -422,18 +441,85 @@ fun VideoPlayerScreen(state: AppState, s: Settings, id: String, onBack: () -> Un
     LaunchedEffect(id) { state.videos.markWatched(id) }
 
     fun exitFullscreen() { val f = fsExit; fsView = null; fsExit = null; f?.invoke() }
-    BackHandler(enabled = fsView == null, onBack = onBack)
+
+    // Slide-down-to-close, like YouTube: the screen follows the finger and closes past a third of the height.
+    val scope = rememberCoroutineScope()
+    val drag = remember { Animatable(4000f) }
+    var heightPx by remember { mutableFloatStateOf(0f) }
+    var playerBottom by remember { mutableFloatStateOf(0f) }
+    var closing by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    fun close() {
+        if (closing) return
+        closing = true
+        scope.launch { drag.animateTo(heightPx.coerceAtLeast(1f), tween(220)); onBack() }
+    }
+    LaunchedEffect(heightPx > 0f) {
+        if (heightPx > 0f) { drag.snapTo(heightPx); drag.animateTo(0f, tween(280, easing = FastOutSlowInEasing)) }
+    }
+    BackHandler(enabled = fsView == null) { close() }
     BackHandler(enabled = fsView != null) { exitFullscreen() }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().onSizeChanged { heightPx = it.height.toFloat() }) {
+        val progress = if (heightPx > 0f) (drag.value / heightPx).coerceIn(0f, 1f) else 1f
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f * (1f - progress))))
+        Box(
+            Modifier.fillMaxSize()
+                .pointerInput(fsView == null) {
+                    if (fsView != null) return@pointerInput
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        val atTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+                        if (closing || !(down.position.y <= playerBottom || atTop)) return@awaitEachGesture
+                        val slop = viewConfiguration.touchSlop
+                        val tracker = VelocityTracker()
+                        tracker.addPosition(down.uptimeMillis, down.position)
+                        var total = Offset.Zero
+                        var dragging = false
+                        var current = drag.value
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val ch = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!ch.pressed) break
+                            val d = ch.position - ch.previousPosition
+                            total += d
+                            tracker.addPosition(ch.uptimeMillis, ch.position)
+                            if (!dragging) {
+                                if (total.y > slop && total.y > abs(total.x) * 1.5f) dragging = true
+                                else if (abs(total.x) > slop || total.y < -slop) return@awaitEachGesture
+                            }
+                            if (dragging) {
+                                ch.consume()
+                                current = (current + d.y).coerceAtLeast(0f)
+                                val target = current
+                                scope.launch { drag.snapTo(target) }
+                            }
+                        }
+                        if (dragging) {
+                            val vy = tracker.calculateVelocity().y
+                            if (current > heightPx * 0.3f || vy > 1800f) close()
+                            else scope.launch { drag.animateTo(0f, spring(dampingRatio = 0.8f)) }
+                        }
+                    }
+                }
+                .graphicsLayer {
+                    translationY = drag.value
+                    val sc = 1f - 0.1f * progress
+                    scaleX = sc; scaleY = sc
+                    transformOrigin = TransformOrigin(0.5f, 0f)
+                    shape = RoundedCornerShape((24 * progress).dp)
+                    clip = progress > 0f
+                }
+        ) {
         Scaffold(topBar = {
             TopAppBar(
                 title = { Text(v.channelTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                navigationIcon = { IconButton(onClick = { close() }) { Icon(Icons.Filled.KeyboardArrowDown, tr("Close", "மூடு")) } },
             )
         }) { pad ->
             Column(Modifier.padding(pad).fillMaxSize()) {
-                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
+                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)
+                    .onGloballyPositioned { playerBottom = it.boundsInRoot().bottom }) {
                     key(id) {
                         YouTubePlayer(id, Modifier.fillMaxSize(),
                             onFullscreen = { view, exit -> fsView = view; fsExit = exit },
@@ -451,7 +537,7 @@ fun VideoPlayerScreen(state: AppState, s: Settings, id: String, onBack: () -> Un
                     }
                 }
                 val more = all.filter { it.channelKey == v.channelKey && it.id != id }.take(12)
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+                LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
                     item {
                         Column(Modifier.padding(16.dp)) {
                             Text(v.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -505,6 +591,7 @@ fun VideoPlayerScreen(state: AppState, s: Settings, id: String, onBack: () -> Un
                     }
                 }
             }
+        }
         }
         // Full-screen video (from the player's own fullscreen button), in landscape.
         val full = fsView

@@ -75,20 +75,6 @@ fun AppRoot(initialTab: Int) {
         when {
             showProfile -> { ProfileScreen(state, settings) { showProfile = false }; return@CompositionLocalProvider }
             editing != null -> { NoteEditor(editing!!, state) { editing = null }; return@CompositionLocalProvider }
-            openVideoId != null -> {
-                VideoPlayerScreen(state, settings, openVideoId!!,
-                    onBack = { openVideoId = null },
-                    onOpen = { openVideoId = it },
-                    onTakeNotes = { v ->
-                        val date = v.publishedAt?.atZoneSameInstant(java.time.ZoneId.systemDefault())?.toLocalDate() ?: java.time.LocalDate.now()
-                        editing = Note(
-                            id = System.currentTimeMillis(), type = com.biblewordings.app.data.NoteType.SERMON, date = date.toString(),
-                            title = v.title, preacher = v.channelTitle, church = settings.profile.church,
-                            body = "▶ " + v.watchUrl + "\n\n",
-                        )
-                    })
-                return@CompositionLocalProvider
-            }
             openStoryId != null -> {
                 StoryDetail(state, settings, openStoryId!!,
                     onBack = { openStoryId = null },
@@ -194,6 +180,21 @@ fun AppRoot(initialTab: Int) {
                     Tabs.SERMONS -> SermonsScreen(state, settings, onOpenVideo = { openVideoId = it }, onEditNote = { editing = it })
                 }
             }
+        }
+
+        // Video player sits on top of the tabs, so sliding it down shows the app underneath.
+        if (openVideoId != null) {
+                VideoPlayerScreen(state, settings, openVideoId!!,
+                    onBack = { openVideoId = null },
+                    onOpen = { openVideoId = it },
+                    onTakeNotes = { v ->
+                        val date = v.publishedAt?.atZoneSameInstant(java.time.ZoneId.systemDefault())?.toLocalDate() ?: java.time.LocalDate.now()
+                        editing = Note(
+                            id = System.currentTimeMillis(), type = com.biblewordings.app.data.NoteType.SERMON, date = date.toString(),
+                            title = v.title, preacher = v.channelTitle, church = settings.profile.church,
+                            body = "▶ " + v.watchUrl + "\n\n",
+                        )
+                    })
         }
     }
 }
