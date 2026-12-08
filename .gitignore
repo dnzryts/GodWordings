@@ -10,3 +10,7 @@ local.properties
 !app/signing/godwordings-test.jks
 *.keystore
 keystore-base64.txt
+
+# iOS build output
+iosApp/build/
+iosApp/iosApp.xcodeproj/
