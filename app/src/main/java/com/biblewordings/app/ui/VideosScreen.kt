@@ -298,6 +298,8 @@ private fun ChannelsManager(state: AppState, s: Settings, onBack: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     BackHandler(onBack = onBack)
+    val notFound = tr("Couldn't find that channel. Check the link and your internet connection.",
+        "அந்தச் சேனல் கிடைக்கவில்லை. இணைப்பையும் இணையத்தையும் சரிபார்க்கவும்.")
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { PaneHeader(tr("YouTube channels", "YouTube சேனல்கள்"), onBack) }
         item {
@@ -322,10 +324,7 @@ private fun ChannelsManager(state: AppState, s: Settings, onBack: () -> Unit) {
                         val r = state.addChannel(input)
                         busy = false
                         r.onSuccess { input = ""; message = "✓ " + it.title }
-                        r.onFailure {
-                            message = tr("Couldn't find that channel. Check the link and your internet connection.",
-                                "அந்தச் சேனல் கிடைக்கவில்லை. இணைப்பையும் இணையத்தையும் சரிபார்க்கவும்.")
-                        }
+                        r.onFailure { message = notFound }
                     }
                 }) { Text(tr("Add channel", "சேனல் சேர்")) }
                 if (busy) CircularProgressIndicator(Modifier.padding(start = 12.dp).size(24.dp))
