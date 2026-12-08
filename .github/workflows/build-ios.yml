@@ -5,6 +5,9 @@ on:
     branches: [kmp, main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   ios:
     runs-on: macos-15
@@ -39,3 +42,16 @@ jobs:
         with:
           name: BibleWordings-iOS-simulator-${{ github.run_number }}
           path: BibleWordings-iOS-simulator-${{ github.run_number }}.zip
+
+      - name: Publish as a pre-release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ios-sim-${{ github.run_number }}
+          name: iPhone simulator build ${{ github.run_number }} (${{ github.ref_name }})
+          prerelease: true
+          target_commitish: ${{ github.sha }}
+          body: |
+            iPhone **simulator** build from `${{ github.ref_name }}` (${{ github.sha }}).
+            It can't be installed on a real iPhone. Upload the zip to https://appetize.io to try it in a browser,
+            or drag BibleWordings.app onto an iOS Simulator on a Mac.
+          files: BibleWordings-iOS-simulator-${{ github.run_number }}.zip
