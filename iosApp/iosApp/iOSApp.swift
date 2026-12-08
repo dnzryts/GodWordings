@@ -9,7 +9,7 @@ struct iOSApp: App {
         WindowGroup {
             ComposeView().ignoresSafeArea()
         }
-        .onChange(of: phase) { _, newPhase in
+        .onChange(of: phase) { newPhase in
             switch newPhase {
             case .background: MainViewControllerKt.appDidEnterBackground()
             case .active: MainViewControllerKt.appWillEnterForeground()
