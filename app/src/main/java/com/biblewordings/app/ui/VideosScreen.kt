@@ -9,10 +9,12 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.view.View
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.AbstractYouTubePlayerListener
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.FullscreenListener
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.options.IFramePlayerOptions
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -365,42 +367,37 @@ private fun Context.findActivity(): Activity? {
     return null
 }
 
-private fun playerHtml(id: String) = """
-<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0}</style>
-</head><body>
-<iframe src="https://www.youtube.com/embed/$id?autoplay=1&playsinline=1&rel=0&modestbranding=1"
- allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen
- referrerpolicy="strict-origin-when-cross-origin"></iframe>
-</body></html>
-""".trimIndent()
-
-/** YouTube's embedded player in a WebView. The page is loaded with an https origin so YouTube gets a referrer. */
-@SuppressLint("SetJavaScriptEnabled")
+/**
+ * YouTube's official IFrame player via android-youtube-player 13 (it sends the app as the origin,
+ * which YouTube now requires). Pauses with the app's lifecycle; reports errors so we can offer YouTube.
+ */
 @Composable
-private fun YouTubePlayer(id: String, modifier: Modifier, onFullscreen: (View?, WebChromeClient.CustomViewCallback?) -> Unit) {
+private fun YouTubePlayer(
+    id: String, modifier: Modifier,
+    onFullscreen: (View?, (() -> Unit)?) -> Unit,
+    onError: () -> Unit,
+) {
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     AndroidView(
         factory = { ctx ->
-            WebView(ctx).apply {
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                settings.mediaPlaybackRequiresUserGesture = false
-                setBackgroundColor(android.graphics.Color.BLACK)
-                webChromeClient = object : WebChromeClient() {
-                    override fun onShowCustomView(view: View, callback: CustomViewCallback) = onFullscreen(view, callback)
-                    override fun onHideCustomView() = onFullscreen(null, null)
-                }
-                webViewClient = object : WebViewClient() {
-                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                        try { ctx.startActivity(Intent(Intent.ACTION_VIEW, request.url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        catch (_: ActivityNotFoundException) { }
-                        return true
-                    }
-                }
-                loadDataWithBaseURL("https://biblewordings.app/", playerHtml(id), "text/html", "utf-8", null)
+            YouTubePlayerView(ctx).apply {
+                enableAutomaticInitialization = false
+                lifecycleOwner.lifecycle.addObserver(this)
+                addFullscreenListener(object : FullscreenListener {
+                    override fun onEnterFullscreen(fullscreenView: View, exitFullscreen: () -> Unit) = onFullscreen(fullscreenView, exitFullscreen)
+                    override fun onExitFullscreen() = onFullscreen(null, null)
+                })
+                val options = IFramePlayerOptions.Builder(ctx).controls(1).fullscreen(1).rel(0).ivLoadPolicy(3).build()
+                initialize(object : AbstractYouTubePlayerListener() {
+                    override fun onReady(youTubePlayer: YouTubePlayer) { youTubePlayer.loadVideo(id, 0f) }
+                    override fun onError(youTubePlayer: YouTubePlayer, error: PlayerConstants.PlayerError) { onError() }
+                }, options)
             }
         },
-        onRelease = { it.stopLoading(); it.destroy() },
+        onRelease = { view ->
+            lifecycleOwner.lifecycle.removeObserver(view)
+            view.release()
+        },
         modifier = modifier,
     )
 }
@@ -419,11 +416,12 @@ fun VideoPlayerScreen(state: AppState, s: Settings, id: String, onBack: () -> Un
     val saved by state.videos.saved.collectAsState()
     val all by state.videos.videos.collectAsState()
     var fsView by remember { mutableStateOf<View?>(null) }
-    var fsCallback by remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
+    var fsExit by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var failed by remember(id) { mutableStateOf(false) }
     var expanded by remember(id) { mutableStateOf(false) }
     LaunchedEffect(id) { state.videos.markWatched(id) }
 
-    fun exitFullscreen() { fsCallback?.onCustomViewHidden(); fsView = null; fsCallback = null }
+    fun exitFullscreen() { val f = fsExit; fsView = null; fsExit = null; f?.invoke() }
     BackHandler(enabled = fsView == null, onBack = onBack)
     BackHandler(enabled = fsView != null) { exitFullscreen() }
 
@@ -435,8 +433,22 @@ fun VideoPlayerScreen(state: AppState, s: Settings, id: String, onBack: () -> Un
             )
         }) { pad ->
             Column(Modifier.padding(pad).fillMaxSize()) {
-                key(id) {
-                    YouTubePlayer(id, Modifier.fillMaxWidth().aspectRatio(16f / 9f)) { view, cb -> fsView = view; fsCallback = cb }
+                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
+                    key(id) {
+                        YouTubePlayer(id, Modifier.fillMaxSize(),
+                            onFullscreen = { view, exit -> fsView = view; fsExit = exit },
+                            onError = { failed = true })
+                    }
+                    if (failed) {
+                        Column(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.85f)).padding(16.dp),
+                            verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(tr("This video can't play inside the app.", "இந்த வீடியோ செயலிக்குள் இயங்காது."), color = Color.White)
+                            Spacer(Modifier.height(10.dp))
+                            Button(onClick = { openInYouTube(ctx, v) }) {
+                                Icon(Icons.Filled.OpenInNew, null); Spacer(Modifier.width(6.dp)); Text(tr("Watch on YouTube", "YouTube-இல் பார்"))
+                            }
+                        }
+                    }
                 }
                 val more = all.filter { it.channelKey == v.channelKey && it.id != id }.take(12)
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
