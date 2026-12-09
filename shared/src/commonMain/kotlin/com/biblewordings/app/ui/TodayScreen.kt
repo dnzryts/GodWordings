@@ -42,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,11 +65,9 @@ fun TodayScreen(
     val platform = LocalPlatform.current
     val scope = rememberCoroutineScope()
     val ref = state.daily.refFor()
-    val verse by produceState<Verse?>(null, s.tamilBible, ref) { value = DailyVerses.verse(s.tamilBible) }
     val topic = state.verses.topics[ref.topic] ?: state.verses.topics.values.first()
     val marks by state.marks.marks.collectAsState()
     val progress by state.progress.state.collectAsState()
-    val bookmarked = marks[com.biblewordings.app.data.Mark.keyOf(ref.book, ref.chapter, ref.v1)]?.bookmark == true
 
     val hour = Time.hour()
     val greet = when {
@@ -101,25 +100,51 @@ fun TodayScreen(
         }
         Spacer(Modifier.height(16.dp))
 
-        val v = verse
-        if (v == null) {
-            Box(Modifier.fillMaxWidth().height(420.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        } else {
-            VerseCard(
-                v, topic, s.lang, s.showBoth,
-                isFavorite = bookmarked,
-                onFavorite = { state.toggleBookmark(ref.book, ref.chapter, ref.v1) },
-                onShare = {
-                    scope.launch {
-                        val path = ShareCards.verseCard(tm, v.text(s.lang), v.ref(s.lang), topic.scene, s.lang == Lang.TA)
-                        platform.shareFile(path, "image/png", "“${v.text(s.lang)}” — ${v.ref(s.lang)}")
-                    }
-                },
-                minHeight = 420.dp,
-                modifier = Modifier.clickable { onBibleAt(ref.book, ref.chapter) },
-            )
-        }
-
+        val today = Time.today()
+        fun dateAt(page: Int) = Time.plusDays(today, -page)
+        fun refAt(page: Int) = state.daily.refFor(dateAt(page))
+        val loaded = remember(s.tamilBible) { androidx.compose.runtime.mutableStateMapOf<Int, Verse>() }
+        suspend fun verseAt(page: Int): Verse =
+            loaded[page] ?: DailyVerses.verse(s.tamilBible, dateAt(page)).also { loaded[page] = it }
+        val copied = tr("Verse copied", "வசனம் நகலெடுக்கப்பட்டது")
+        val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+        DailyVerseDeck(
+            days = 7, lang = s.lang, showBoth = s.showBoth, minHeight = 420.dp,
+            dayLabel = { page ->
+                when (page) {
+                    0 -> tr("Today", "இன்று")
+                    1 -> tr("Yesterday", "நேற்று")
+                    else -> Time.shortDate(dateAt(page), s.lang == Lang.TA)
+                }
+            },
+            load = { page ->
+                val r = refAt(page)
+                val v by produceState<Verse?>(loaded[page], s.tamilBible, page) { value = verseAt(page) }
+                v?.let {
+                    DeckVerse(
+                        it, state.verses.topics[r.topic] ?: state.verses.topics.values.first(),
+                        marks[com.biblewordings.app.data.Mark.keyOf(r.book, r.chapter, r.v1)]?.bookmark == true,
+                    )
+                }
+            },
+            onFavorite = { page -> val r = refAt(page); state.toggleBookmark(r.book, r.chapter, r.v1) },
+            onShare = { page ->
+                scope.launch {
+                    val v = verseAt(page)
+                    val sc = (state.verses.topics[refAt(page).topic] ?: state.verses.topics.values.first()).scene
+                    val path = ShareCards.verseCard(tm, v.text(s.lang), v.ref(s.lang), sc, s.lang == Lang.TA)
+                    platform.shareFile(path, "image/png", "“${v.text(s.lang)}” — ${v.ref(s.lang)}")
+                }
+            },
+            onOpen = { page -> val r = refAt(page); onBibleAt(r.book, r.chapter) },
+            onCopy = { page ->
+                scope.launch {
+                    val v = verseAt(page)
+                    clipboard.setText(androidx.compose.ui.text.AnnotatedString("“${v.text(s.lang)}” — ${v.ref(s.lang)}"))
+                    platform.toast(copied)
+                }
+            },
+        )
         Spacer(Modifier.height(16.dp))
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
             Column(Modifier.padding(16.dp)) {
