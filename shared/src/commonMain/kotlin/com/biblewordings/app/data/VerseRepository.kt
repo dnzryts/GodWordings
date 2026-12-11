@@ -23,7 +23,12 @@ object VerseRepository {
         }
         verses = root["verses"]!!.jsonArray.map { el ->
             val o = el.jsonObject
-            Verse(o["id"]!!.jsonPrimitive.int, o.s("topic"), o.byLang("ref_"), o.byLang(""))
+            // "en"/"ta" hold the original texts; other languages use "text_<code>" so "id" (Indonesian) can't clash with the verse id.
+            val texts = Lang.entries.mapNotNull { l ->
+                val key = if (l == Lang.EN || l == Lang.TA) l.code else "text_" + l.code
+                o.s(key).takeIf { it.isNotBlank() }?.let { l to it }
+            }.toMap()
+            Verse(o["id"]!!.jsonPrimitive.int, o.s("topic"), o.byLang("ref_"), texts)
         }
     }
 
