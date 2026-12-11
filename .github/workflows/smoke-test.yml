@@ -39,6 +39,7 @@ jobs:
           disable-animations: true
           script: |
             adb install -r app/build/outputs/apk/release/app-release.apk
+            adb shell pm grant com.biblewordings.app android.permission.POST_NOTIFICATIONS || true
             adb logcat -c
             adb shell am start -W -n com.biblewordings.app/.MainActivity
             sleep 25
@@ -48,7 +49,7 @@ jobs:
             adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
             echo "=== Text on screen ==="
             adb shell cat /sdcard/ui.xml | grep -o 'text="[^"]*"' | head -40 || true
-            adb shell input keyevent KEYCODE_BACK; sleep 6
+            sleep 2
             adb shell uiautomator dump /sdcard/ui2.xml > /dev/null 2>&1 || true
             echo "=== Today screen ==="
             adb shell cat /sdcard/ui2.xml | grep -o '\(text\|content-desc\)="[^"]\+"' | head -60 || true
