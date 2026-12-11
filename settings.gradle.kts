@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "BibleWordings"
 include(":app")
+include(":shared")

@@ -1,0 +1,57 @@
+name: Build iPhone (simulator)
+
+on:
+  push:
+    branches: [kmp, main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          cd iosApp && xcodegen generate
+
+      - name: Build for iOS Simulator
+        run: |
+          cd iosApp
+          xcodebuild -project iosApp.xcodeproj -target iosApp -configuration Debug \
+            -sdk iphonesimulator ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO \
+            SYMROOT="$PWD/build" build | tail -40; test ${PIPESTATUS[0]} -eq 0
+
+      - name: Zip the app (for Appetize.io or an iOS Simulator)
+        run: |
+          cd iosApp/build/Debug-iphonesimulator
+          zip -qry "$GITHUB_WORKSPACE/BibleWordings-iOS-simulator-${{ github.run_number }}.zip" BibleWordings.app
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BibleWordings-iOS-simulator-${{ github.run_number }}
+          path: BibleWordings-iOS-simulator-${{ github.run_number }}.zip
+
+      - name: Publish as a pre-release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ios-sim-${{ github.run_number }}
+          name: iPhone simulator build ${{ github.run_number }} (${{ github.ref_name }})
+          prerelease: true
+          target_commitish: ${{ github.sha }}
+          body: |
+            iPhone **simulator** build from `${{ github.ref_name }}` (${{ github.sha }}).
+            It can't be installed on a real iPhone. Upload the zip to https://appetize.io to try it in a browser,
+            or drag BibleWordings.app onto an iOS Simulator on a Mac.
+          files: BibleWordings-iOS-simulator-${{ github.run_number }}.zip

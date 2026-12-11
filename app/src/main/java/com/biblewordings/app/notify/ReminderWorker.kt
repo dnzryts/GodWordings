@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.biblewordings.app.data.Lang
+import com.biblewordings.app.data.pick
+import com.biblewordings.app.data.fmt
 import com.biblewordings.app.data.Prefs
 import com.biblewordings.app.data.BibleRepository
 import com.biblewordings.app.data.DailyVerses
@@ -16,46 +18,48 @@ class ReminderWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
 
     override suspend fun doWork(): Result {
         val ctx = applicationContext
-        val s = Prefs(ctx).current()
-        val verse = DailyVerses.verse(ctx, s.tamilBible)
+        if (com.biblewordings.app.platform.AppFiles.dir.isEmpty()) com.biblewordings.app.platform.AppFiles.dir = ctx.filesDir.absolutePath
+        com.biblewordings.app.data.AppData.load()
+        val s = Prefs().current()
+        val verse = DailyVerses.verse(s)
         val name = s.profile.name.ifBlank { null }
 
         when (inputData.getString(KEY_KIND)) {
             KIND_VERSE -> {
-                val title = if (s.lang == Lang.TA) "இன்றைய வசனம் • ${verse.refTa}" else "Today's verse • ${verse.refEn}"
+                val title = pick(s.lang, "Today's verse", "இன்றைய வசனம்") + " • " + verse.ref(s.lang)
                 // Add today's reading for any active plan.
-                val bible = BibleRepository.get(ctx)
-                val readings = ProgressRepository.get(ctx).state.value.plans.values.mapNotNull { st ->
+                val bible = BibleRepository
+                val readings = ProgressRepository.state.value.plans.values.mapNotNull { st ->
                     val plan = Plans.byId(bible, st.planId) ?: return@mapNotNull null
                     val day = st.today(plan.days.size)
                     if (day in st.done) null else Plans.label(bible, plan.days[day - 1], s.lang)
                 }
                 val extra = if (readings.isEmpty()) "" else
-                    "\n\n📖 " + (if (s.lang == Lang.TA) "இன்றைய வாசிப்பு: " else "Today's reading: ") + readings.joinToString("; ")
+                    "\n\n📖 " + pick(s.lang, "Today's reading", "இன்றைய வாசிப்பு") + ": " + readings.joinToString("; ")
                 Notifications.show(ctx, 1000, Notifications.CH_VERSE, title, verse.text(s.lang) + extra, Tabs.TODAY)
                 VerseWidget.update(ctx)
             }
             KIND_VIDEOS -> {
-                val repo = com.biblewordings.app.video.VideoRepository.get(ctx)
+                val repo = com.biblewordings.app.video.VideoRepository
                 repo.refresh()
                 val fresh = repo.takeNewSinceLastCheck().take(3)
                 fresh.forEachIndexed { i, v ->
                     Notifications.show(ctx, 5000 + i, Notifications.CH_VIDEOS,
-                        "▶ " + (if (s.lang == Lang.TA) "புதிய வீடியோ · " else "New video · ") + v.channelTitle,
+                        "▶ " + pick(s.lang, "New video", "புதிய வீடியோ") + " · " + v.channelTitle,
                         v.title, Tabs.SERMONS)
                 }
             }
             KIND_CHURCH -> {
                 val id = inputData.getLong(KEY_ID, 0)
-                val sv = com.biblewordings.app.data.ChurchRepository.get(ctx).services.value.firstOrNull { it.id == id }
+                val sv = com.biblewordings.app.data.ChurchRepository.services.value.firstOrNull { it.id == id }
                     ?: return Result.success()
-                val ta = s.lang == Lang.TA
-                val at = com.biblewordings.app.ui.label12(sv.time)
-                val title = "⛪ " + sv.title + (if (ta) " — $at" else " at $at")
+                val lg = s.lang
+                val at = com.biblewordings.app.platform.Time.label12(sv.time)
+                val title = "⛪ " + sv.title + " — $at"
                 val whenText = when (sv.remind) {
-                    0 -> if (ta) "இப்போது தொடங்குகிறது" else "Starting now"
-                    in 1..59 -> if (ta) "${sv.remind} நிமிடங்களில்" else "In ${sv.remind} minutes"
-                    else -> if (ta) "${sv.remind / 60} மணி நேரத்தில்" else "In ${sv.remind / 60} hour" + if (sv.remind >= 120) "s" else ""
+                    0 -> pick(lg, "Starting now", "இப்போது தொடங்குகிறது")
+                    in 1..59 -> fmt(pick(lg, "In {0} minutes", "{0} நிமிடங்களில்"), sv.remind)
+                    else -> fmt(pick(lg, if (sv.remind >= 120) "In {0} hours" else "In {0} hour", "{0} மணி நேரத்தில்"), sv.remind / 60)
                 }
                 val place = listOf(sv.church, sv.address).filter { it.isNotBlank() }.joinToString(", ")
                 Notifications.show(ctx, 4000 + (id % 1000).toInt(), Notifications.CH_CHURCH, title,
@@ -63,15 +67,9 @@ class ReminderWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
             }
             KIND_PRAYER -> {
                 val time = inputData.getString(KEY_TIME) ?: ""
-                val title = if (s.lang == Lang.TA) {
-                    "🙏 ஜெப நேரம்" + (name?.let { ", $it" } ?: "")
-                } else {
-                    "🙏 Time to pray" + (name?.let { ", $it" } ?: "")
-                }
-                val text = if (s.lang == Lang.TA)
-                    "சில நிமிடங்கள் ஆண்டவரோடு செலவிடுங்கள். வழிகாட்டும் ஜெபத்தைத் திறக்கத் தொடவும்."
-                else
-                    "Spend a few minutes with the Lord. Tap to open guided prayer."
+                val title = "🙏 " + pick(s.lang, "Time to pray", "ஜெப நேரம்") + (name?.let { ", $it" } ?: "")
+                val text = pick(s.lang, "Spend a few minutes with the Lord. Tap to open guided prayer.",
+                    "சில நிமிடங்கள் ஆண்டவரோடு செலவிடுங்கள். வழிகாட்டும் ஜெபத்தைத் திறக்கத் தொடவும்.")
                 Notifications.show(ctx, 2000 + time.hashCode() % 1000, Notifications.CH_PRAYER, title, text, Tabs.PRAY)
             }
         }

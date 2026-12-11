@@ -9,6 +9,9 @@ import com.biblewordings.app.data.Settings
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.LocalTime
+import kotlinx.datetime.toJavaLocalDateTime
+import kotlinx.datetime.toJavaLocalTime
+import kotlinx.datetime.toKotlinLocalDateTime
 import java.util.concurrent.TimeUnit
 
 /**
@@ -30,8 +33,8 @@ object Scheduler {
         s.prayerTimes.forEach { t ->
             scheduleDaily(context, PRAYER_PREFIX + t, t, ReminderWorker.KIND_PRAYER, TAG_PRAYER)
         }
-        syncChurch(context, com.biblewordings.app.data.ChurchRepository.get(context).services.value)
-        syncVideos(context, s.videoAlerts && com.biblewordings.app.video.VideoRepository.get(context).channels.value.isNotEmpty())
+        syncChurch(context, com.biblewordings.app.data.ChurchRepository.services.value)
+        syncVideos(context, s.videoAlerts && com.biblewordings.app.video.VideoRepository.channels.value.isNotEmpty())
     }
 
     /** Checks followed YouTube channels for new videos every 6 hours (only on a network). */
@@ -59,7 +62,7 @@ object Scheduler {
             )
             if (sv.weekly) {
                 sv.days.forEach { day ->
-                    var start = now.toLocalDate().atTime(sv.localTime())
+                    var start = now.toLocalDate().atTime(sv.localTime().toJavaLocalTime())
                     while (start.dayOfWeek.value != day) start = start.plusDays(1)
                     var fire = start.minusMinutes(sv.remind.toLong())
                     while (!fire.isAfter(now)) fire = fire.plusWeeks(1)
@@ -69,7 +72,7 @@ object Scheduler {
                     wm.enqueueUniquePeriodicWork("church_${sv.id}_$day", ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE, req)
                 }
             } else {
-                val start = sv.nextAt(now) ?: return@forEach
+                val start = sv.nextAt(now.toKotlinLocalDateTime())?.toJavaLocalDateTime() ?: return@forEach
                 val fire = start.minusMinutes(sv.remind.toLong())
                 if (!fire.isAfter(now)) return@forEach
                 val req = androidx.work.OneTimeWorkRequestBuilder<ReminderWorker>()
