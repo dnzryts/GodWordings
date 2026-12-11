@@ -1,0 +1,129 @@
+package com.biblewordings.app.community
+
+import io.ktor.client.HttpClient
+import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.Clock
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * Runs against the Firebase emulators (auth :9099, firestore :8080) with firestore.rules loaded.
+ * CI: firebase emulators:exec --only auth,firestore "./gradlew :shared:jvmTest"
+ */
+class CommunityTest {
+    private val cfg = FirebaseConfig(
+        apiKey = "fake-api-key", projectId = "demo-godwordings",
+        authHost = "http://127.0.0.1:9099", firestoreHost = "http://127.0.0.1:8080",
+    )
+    private val http = HttpClient()
+    private val run = Clock.System.now().toEpochMilliseconds()
+
+    private fun client(): Community { val a = FireAuth(cfg, http); return Community(a, FireStore(cfg, http, a)) }
+
+    private suspend fun user(name: String): Community = client().also {
+        it.auth.signUp("$name.$run@example.com", "secret123", name.replaceFirstChar { c -> c.uppercase() })
+        it.saveProfile(name.replaceFirstChar { c -> c.uppercase() })
+    }
+
+    private suspend fun denied(block: suspend () -> Unit) {
+        val e = assertFailsWith<FirebaseException> { block() }
+        assertTrue(e.permissionDenied, "expected permission denied, got ${e.status} ${e.message}")
+    }
+
+    @Test
+    fun churchCommunity() = runBlocking {
+        val pastor = user("pastor")
+        val member = user("mary")
+        val leader = user("luke")
+        val outsider = user("otto")
+
+        // Sign in again with the password, and refresh an expired token.
+        val again = client()
+        again.auth.signIn("mary.$run@example.com", "secret123")
+        assertEquals(member.uid, again.uid)
+        assertFailsWith<FirebaseException> { client().auth.signIn("mary.$run@example.com", "wrong-password") }
+
+        // Pastor creates a church; others find it by code and join.
+        val mc = pastor.createChurch("Grace Church", "Singapore")
+        val cid = mc.church.id
+        assertEquals(Role.PASTOR, mc.me.role)
+        assertEquals(6, mc.church.code.length)
+        val found = assertNotNull(member.findChurch(mc.church.code.lowercase()))
+        assertEquals(Role.MEMBER, member.join(found).me.role)
+        leader.join(found)
+        assertEquals(listOf(cid), member.myChurches().map { it.church.id })
+
+        // Nobody can make themselves pastor or join as one.
+        denied { outsider.auth.let { FireStore(cfg, http, it) }.create("churches/$cid/members", mapOf("name" to "x", "role" to "pastor"), id = outsider.uid) }
+        denied { member.setRole(cid, member.uid, Role.PASTOR) }
+        pastor.setRole(cid, leader.uid, Role.LEADER)
+        assertEquals(Role.LEADER, leader.myChurches().single().me.role)
+        assertEquals(3, pastor.members(cid).size)
+
+        // Announcements: leaders post, members read, outsiders see nothing.
+        denied { member.postAnnouncement(cid, "Hi", "Not allowed", false) }
+        val since = Clock.System.now() - 1.seconds
+        pastor.postAnnouncement(cid, "Christmas service", "Dec 25, 9 AM", pinned = true)
+        leader.postAnnouncement(cid, "Youth camp", "Register by Friday", pinned = false)
+        val news = member.announcements(cid)
+        assertEquals("Christmas service", news.first().title)
+        assertEquals(2, news.size)
+        denied { outsider.announcements(cid) }
+
+        // Cell group with a weekly schedule and chat.
+        val g = leader.saveGroup(cid, null, "North cell", "Prayer & Bible study", listOf(3), "19:30", "Block 12, #04-56")
+        assertEquals(listOf(3), member.groups(cid).single().days)
+        denied { member.send(member.groupChat(cid, g.id), "Hello before joining") }
+        member.joinGroup(cid, g.id)
+        member.send(member.groupChat(cid, g.id), "See you Wednesday!")
+        assertEquals(listOf("See you Wednesday!"), leader.messages(leader.groupChat(cid, g.id)).map { it.text })
+        denied { outsider.messages(outsider.groupChat(cid, g.id)) }
+        assertEquals(2, member.groupMembers(cid, g.id).size)
+        assertTrue(g.id in member.myChurches().single().me.groups)
+
+        // Prayer requests: a pastor-only one is hidden from leaders.
+        val secret = member.postRequest(cid, "Please pray for my mother's surgery", pastorOnly = true)
+        val shared = member.postRequest(cid, "Pray for my exams", pastorOnly = false)
+        assertEquals(2, pastor.allRequests(cid, Role.PASTOR).size)
+        assertEquals(listOf(shared.id), leader.allRequests(cid, Role.LEADER).map { it.id })
+        denied { leader.allRequests(cid, Role.PASTOR) }
+        denied { outsider.myRequests(cid) }
+        pastor.reply(cid, secret.id, "Praying with you. I'll visit on Sunday.")
+        pastor.setStatus(cid, secret.id, RequestStatus.PRAYING)
+        val mine = member.myRequests(cid)
+        assertEquals(RequestStatus.PRAYING, mine.first { it.id == secret.id }.status)
+        assertEquals("Praying with you. I'll visit on Sunday.", member.messages(member.requestPath(cid, secret.id), collection = "replies").single().text)
+        denied { leader.messages(leader.requestPath(cid, secret.id), collection = "replies") }
+
+        // Private chat with the pastor.
+        member.sendDirect(cid, member.uid, "Pastor, can we talk this week?")
+        val t = pastor.threads(cid).single()
+        assertEquals("Mary", t.memberName)
+        pastor.sendDirect(cid, t.memberUid, "Yes — Thursday 4 PM?")
+        assertEquals(2, member.messages(member.threadPath(cid, member.uid)).size)
+        denied { outsider.messages(outsider.threadPath(cid, member.uid)) }
+        assertEquals(2, leader.messages(leader.threadPath(cid, member.uid)).size) // leaders help the pastor
+
+        // Alerts for notifications.
+        val memberAlerts = member.alerts(since).map { it.kind }
+        assertTrue(Alert.Kind.ANNOUNCEMENT in memberAlerts, "$memberAlerts")
+        assertTrue(Alert.Kind.REPLY in memberAlerts, "$memberAlerts")
+        assertTrue(Alert.Kind.DIRECT in memberAlerts, "$memberAlerts")
+        val pastorAlerts = pastor.alerts(since).map { it.kind }
+        assertTrue(Alert.Kind.REQUEST in pastorAlerts, "$pastorAlerts")
+        assertTrue(Alert.Kind.DIRECT in pastorAlerts, "$pastorAlerts")
+
+        // Token refresh keeps working.
+        member.auth.expireNow()
+        assertEquals(2, member.announcements(cid).size)
+
+        // Leaving removes access.
+        member.leave(cid)
+        assertTrue(member.myChurches().isEmpty())
+        denied { member.announcements(cid) }
+    }
+}

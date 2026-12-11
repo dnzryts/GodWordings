@@ -10,6 +10,10 @@ kotlin {
     androidTarget {
         compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
     }
+    // Desktop JVM target only for automated tests (Firebase emulator); not shipped.
+    jvm {
+        compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
+    }
     listOf(iosX64(), iosArm64(), iosSimulatorArm64()).forEach { target ->
         target.binaries.framework {
             baseName = "Shared"
@@ -41,6 +45,12 @@ kotlin {
         }
         androidMain.dependencies {
             implementation("io.ktor:ktor-client-okhttp:3.1.3")
+        }
+        jvmMain.dependencies {
+            implementation("io.ktor:ktor-client-cio:3.1.3")
+        }
+        jvmTest.dependencies {
+            implementation(kotlin("test"))
         }
         iosMain.dependencies {
             implementation("io.ktor:ktor-client-darwin:3.1.3")

@@ -1,0 +1,102 @@
+rules_version = '2';
+
+// Bible Wordings — church community.
+// Paste this whole file into Firebase console → Firestore Database → Rules → Publish.
+//
+// Roles per church: pastor (full control), leader (announcements, groups, shared prayer requests,
+// member chats), member. Only members of a church can see anything inside it.
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function churchDoc(cid) { return get(/databases/$(db)/documents/churches/$(cid)); }
+    function memberPath(cid) { return /databases/$(db)/documents/churches/$(cid)/members/$(me()); }
+    function isMember(cid) { return signedIn() && exists(memberPath(cid)); }
+    function role(cid) { return get(memberPath(cid)).data.role; }
+    function isLeader(cid) { return isMember(cid) && role(cid) in ['pastor', 'leader']; }
+    function isPastor(cid) { return isMember(cid) && role(cid) == 'pastor'; }
+    function inGroup(cid, gid) {
+      return signedIn() && exists(/databases/$(db)/documents/churches/$(cid)/groups/$(gid)/members/$(me()));
+    }
+    function shortText(field, max) {
+      return request.resource.data[field] is string && request.resource.data[field].size() <= max;
+    }
+    function unchanged(field) { return request.resource.data[field] == resource.data[field]; }
+
+    // Each person's own list of churches.
+    match /users/{uid} {
+      allow read, write: if signedIn() && me() == uid;
+    }
+
+    match /churches/{cid} {
+      // Church name, city and join code (needed to find a church by its code).
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.ownerUid == me() && shortText('name', 100);
+      allow update: if isPastor(cid) && unchanged('ownerUid') && unchanged('code');
+      allow delete: if signedIn() && resource.data.ownerUid == me();
+
+      match /members/{uid} {
+        allow read: if isMember(cid);
+        // Join yourself as a member. The church's owner joins as pastor when creating it.
+        allow create: if signedIn() && uid == me() && (
+          request.resource.data.role == 'member' ||
+          (request.resource.data.role == 'pastor' && churchDoc(cid).data.ownerUid == me()));
+        // Pastors set roles; everyone may update their own name / groups but not their role.
+        allow update: if isPastor(cid) || (uid == me() && unchanged('role'));
+        allow delete: if uid == me() || isPastor(cid);
+      }
+
+      match /announcements/{aid} {
+        allow read: if isMember(cid);
+        allow create: if isLeader(cid) && request.resource.data.uid == me() && shortText('body', 5000);
+        allow update, delete: if isLeader(cid);
+      }
+
+      match /groups/{gid} {
+        allow read: if isMember(cid);
+        allow create: if isLeader(cid);
+        allow update, delete: if isLeader(cid) || resource.data.leaderUid == me();
+
+        match /members/{uid} {
+          allow read: if isMember(cid);
+          allow create, update: if isMember(cid) && uid == me();
+          allow delete: if uid == me() || isLeader(cid);
+        }
+        match /messages/{mid} {
+          allow read: if isLeader(cid) || inGroup(cid, gid);
+          allow create: if request.resource.data.uid == me() && shortText('text', 4000) &&
+            (isLeader(cid) || inGroup(cid, gid));
+          allow delete: if isLeader(cid) || resource.data.uid == me();
+        }
+      }
+
+      // Prayer requests to the pastor. "pastorOnly" ones are seen by the pastor alone.
+      match /requests/{rid} {
+        function req() { return get(/databases/$(db)/documents/churches/$(cid)/requests/$(rid)).data; }
+        function canSee(r) {
+          return isPastor(cid) || (isLeader(cid) && r.pastorOnly == false) || (isMember(cid) && r.uid == me());
+        }
+        allow read: if canSee(resource.data);
+        allow create: if isMember(cid) && request.resource.data.uid == me() && shortText('text', 5000);
+        allow update: if canSee(resource.data) && unchanged('uid') && unchanged('pastorOnly');
+        allow delete: if isPastor(cid) || resource.data.uid == me();
+
+        match /replies/{x} {
+          allow read: if canSee(req());
+          allow create: if request.resource.data.uid == me() && shortText('text', 4000) && canSee(req());
+        }
+      }
+
+      // Private chat between one member ({uid}) and the pastoral team.
+      match /threads/{uid} {
+        allow read, write: if isLeader(cid) || (isMember(cid) && uid == me());
+        match /messages/{mid} {
+          allow read: if isLeader(cid) || (isMember(cid) && uid == me());
+          allow create: if request.resource.data.uid == me() && shortText('text', 4000) &&
+            (isLeader(cid) || (isMember(cid) && uid == me()));
+        }
+      }
+    }
+  }
+}
