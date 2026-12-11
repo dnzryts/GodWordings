@@ -15,10 +15,10 @@ enum class Translation(val code: String, val lang: Lang, val short: String, val 
     KJV("kjv", Lang.EN, "KJV", "King James Version", "King James Version", "King James Version (public domain)"),
     TA_UV("tauv", Lang.TA, "UV", "Tamil Union Version", "தமிழ் யூனியன் பதிப்பு (பழையது)", "தமிழ் யூனியன் பதிப்பு — © Bible Society of India"),
     TA_IRV("tairv", Lang.TA, "IRV", "Indian Revised Version (Tamil)", "இந்திய திருத்திய பதிப்பு (IRV)", "Indian Revised Version (Tamil) — CC BY-SA 4.0, freebiblesindia.in"),
-    ZH_CUVS("cuvs", Lang.ZH, "和合本", "Chinese Union Version (Simplified)", "和合本（简体）", "和合本 Chinese Union Version (1919) — public domain"),
-    ZH_CUVT("cuvt", Lang.ZH, "和合本(繁)", "Chinese Union Version (Traditional)", "和合本（繁體）", "和合本 Chinese Union Version (1919) — public domain"),
-    ID_AYT("ayt", Lang.ID, "AYT", "Alkitab Yang Terbuka", "Alkitab Yang Terbuka (AYT)", "Alkitab Yang Terbuka (AYT) © 2011–2024 YLSA — CC BY-ND, ayt.co"),
-    VI_1934("vi1934", Lang.VI, "1934", "Vietnamese Bible (1934)", "Kinh Thánh (Bản truyền thống 1934)", "Kinh Thánh 1934 (William Cadman) — public domain");
+    ZH_CUVS("cuvs", Lang.ZH, "和合本", "Chinese Union Version (Simplified)", "和合本（简体）", "和合本 Chinese Union Version — public domain, ebible.org"),
+    ZH_CUVT("cuvt", Lang.ZH, "和合本(繁)", "Chinese Union Version (Traditional)", "和合本（繁體）", "和合本 Chinese Union Version — public domain, ebible.org"),
+    ID_AYT("ayt", Lang.ID, "AYT", "Alkitab Yang Terbuka", "Alkitab Yang Terbuka (AYT)", "Alkitab Yang Terbuka (AYT) © 2011–2024 YLSA — CC BY-NC-SA 4.0, ebible.org/indayt"),
+    VI_1934("vi1934", Lang.VI, "1934", "Vietnamese Bible (1934)", "Kinh Thánh (Bản truyền thống 1934)", "Kinh Thánh (William Cadman, 1923–25) — public domain, ebible.org");
 
     /** Name shown to a reader using [l]. */
     fun name(l: Lang): String = if (l == lang) native else when (this) {

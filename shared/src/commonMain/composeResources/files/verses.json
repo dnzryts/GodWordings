@@ -107,252 +107,407 @@
  },
  "verses": [
   {
-   "id": 1,
+   "id": "Karena Allah sangat mengasihi dunia ini, Dia memberikan Anak-Nya yang tunggal supaya setiap orang yang percaya kepada-Nya tidak binasa, melainkan memperoleh hidup yang kekal.",
    "topic": "love",
    "ref_en": "John 3:16",
    "ref_ta": "யோவான் 3:16",
    "en": "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.",
-   "ta": "தேவன், தம்முடைய ஒரேபேறான குமாரனை விசுவாசிக்கிறவன் எவனோ அவன் கெட்டுப்போகாமல் நித்தியஜீவனை அடையும்படிக்கு, அவரைத் தந்தருளி, இவ்வளவாய் உலகத்தில் அன்புகூர்ந்தார்."
+   "ta": "தேவன், தம்முடைய ஒரேபேறான குமாரனை விசுவாசிக்கிறவன் எவனோ அவன் கெட்டுப்போகாமல் நித்தியஜீவனை அடையும்படிக்கு, அவரைத் தந்தருளி, இவ்வளவாய் உலகத்தில் அன்புகூர்ந்தார்.",
+   "zh": "「神爱世人，甚至将他的独生子赐给他们，叫一切信他的，不致灭亡，反得永生。",
+   "ref_zh": "约翰福音 3:16",
+   "vi": "Vì Đức Chúa Trời yêu thương thế gian, đến nỗi đã ban Con một của Ngài, hầu cho hễ ai tin Con ấy không bị hư mất mà được sự sống đời đời.",
+   "ref_vi": "Giăng 3:16",
+   "ref_id": "Yohanes 3:16"
   },
   {
-   "id": 2,
+   "id": "Nyanyian Daud. TUHAN adalah gembalaku. Aku tidak kekurangan apa pun.",
    "topic": "comfort",
    "ref_en": "Psalm 23:1",
    "ref_ta": "சங்கீதம் 23:1",
    "en": "The LORD is my shepherd; I shall not want.",
-   "ta": "கர்த்தர் என் மேய்ப்பராயிருக்கிறார்; நான் தாழ்ச்சியடையேன்."
+   "ta": "கர்த்தர் என் மேய்ப்பராயிருக்கிறார்; நான் தாழ்ச்சியடையேன்.",
+   "zh": "大卫的诗。 耶和华是我的牧者， 我必不致缺乏。",
+   "ref_zh": "诗篇 23:1",
+   "vi": "Đức Giê-hô-va là Đấng chăn giữ tôi: tôi sẽ chẳng thiếu thốn gì.",
+   "ref_vi": "Thi Thiên 23:1",
+   "ref_id": "Mazmur 23:1"
   },
   {
-   "id": 3,
+   "id": "Aku dapat melakukan segala sesuatu melalui Dia yang memberi kekuatan kepadaku.",
    "topic": "strength",
    "ref_en": "Philippians 4:13",
    "ref_ta": "பிலிப்பியர் 4:13",
    "en": "I can do all things through Christ which strengtheneth me.",
-   "ta": "என்னைப் பெலப்படுத்துகிற கிறிஸ்துவினாலே எல்லாவற்றையும் செய்ய எனக்குப் பெலனுண்டு."
+   "ta": "என்னைப் பெலப்படுத்துகிற கிறிஸ்துவினாலே எல்லாவற்றையும் செய்ய எனக்குப் பெலனுண்டு.",
+   "zh": "我靠着那加给我力量的，凡事都能做。",
+   "ref_zh": "腓立比书 4:13",
+   "vi": "Tôi làm được mọi sự nhờ Đấng ban thêm sức cho tôi.",
+   "ref_vi": "Phi-líp 4:13",
+   "ref_id": "Filipi 4:13"
   },
   {
-   "id": 4,
+   "id": "Sebab, Aku mengetahui rencana-rencana yang Aku miliki bagi kamu,’ firman TUHAN, ‘rencana-rencana untuk kesejahteraan dan bukan untuk kemalanganmu, untuk memberimu masa depan dan pengharapan.",
    "topic": "hope",
    "ref_en": "Jeremiah 29:11",
    "ref_ta": "எரேமியா 29:11",
    "en": "For I know the thoughts that I think toward you, saith the LORD, thoughts of peace, and not of evil, to give you an expected end.",
-   "ta": "நீங்கள் எதிர்பார்த்திருக்கும் முடிவை உங்களுக்குக் கொடுக்கும்படிக்கு நான் உங்கள்பேரில் நினைத்திருக்கிற நினைவுகளை அறிவேன் என்று கர்த்தர் சொல்லுகிறார்; அவைகள் தீமைக்கல்ல, சமாதானத்துக்கேதுவான நினைவுகளே."
+   "ta": "நீங்கள் எதிர்பார்த்திருக்கும் முடிவை உங்களுக்குக் கொடுக்கும்படிக்கு நான் உங்கள்பேரில் நினைத்திருக்கிற நினைவுகளை அறிவேன் என்று கர்த்தர் சொல்லுகிறார்; அவைகள் தீமைக்கல்ல, சமாதானத்துக்கேதுவான நினைவுகளே.",
+   "zh": "耶和华说：我知道我向你们所怀的意念是赐平安的意念，不是降灾祸的意念，要叫你们末后有指望。",
+   "ref_zh": "耶利米书 29:11",
+   "vi": "Đức Giê-hô-va phán: Vì ta biết ý tưởng ta nghĩ đối cùng các ngươi, là ý tưởng bình an, không phải tai họa, để cho các ngươi được sự trông cậy trong lúc cuối cùng của mình.",
+   "ref_vi": "Giê-rê-mi 29:11",
+   "ref_id": "Yeremia 29:11"
   },
   {
-   "id": 5,
+   "id": "Percayalah kepada TUHAN dengan sepenuh hatimu, dan jangan bersandar pada pengertianmu sendiri. Dalam segala jalanmu, akuilah Dia, dan Dia akan meluruskan jalanmu.",
    "topic": "guidance",
    "ref_en": "Proverbs 3:5-6",
    "ref_ta": "நீதிமொழிகள் 3:5-6",
    "en": "Trust in the LORD with all thine heart; and lean not unto thine own understanding. In all thy ways acknowledge him, and he shall direct thy paths.",
-   "ta": "உன் சுயபுத்தியின்மேல் சாயாமல், உன் முழு இருதயத்தோடும் கர்த்தரில் நம்பிக்கையாயிருந்து, உன் வழிகளிலெல்லாம் அவரை நினைத்துக்கொள்; அப்பொழுது அவர் உன் பாதைகளைச் செவ்வைப்படுத்துவார்."
+   "ta": "உன் சுயபுத்தியின்மேல் சாயாமல், உன் முழு இருதயத்தோடும் கர்த்தரில் நம்பிக்கையாயிருந்து, உன் வழிகளிலெல்லாம் அவரை நினைத்துக்கொள்; அப்பொழுது அவர் உன் பாதைகளைச் செவ்வைப்படுத்துவார்.",
+   "zh": "你要专心仰赖耶和华， 不可倚靠自己的聪明， 在你一切所行的事上都要认定他， 他必指引你的路。",
+   "ref_zh": "箴言 3:5-6",
+   "vi": "Hãy hết lòng tin cậy Đức Giê-hô-va, Chớ nương cậy nơi sự thông sáng của con; Phàm trong các việc làm của con, khá nhận biết Ngài, Thì Ngài sẽ chỉ dẫn các nẻo của con.",
+   "ref_vi": "Châm Ngôn 3:5-6",
+   "ref_id": "Amsal 3:5-6"
   },
   {
-   "id": 6,
+   "id": "Jangan takut karena Aku menyertaimu. Jangan khawatir karena Aku adalah Allahmu. Aku akan menguatkanmu. Aku akan menolongmu. Ya, Aku akan menopangmu dengan tangan kanan kebenaran-Ku.",
    "topic": "strength",
    "ref_en": "Isaiah 41:10",
    "ref_ta": "ஏசாயா 41:10",
    "en": "Fear thou not; for I am with thee: be not dismayed; for I am thy God: I will strengthen thee; yea, I will help thee; yea, I will uphold thee with the right hand of my righteousness.",
-   "ta": "நீ பயப்படாதே, நான் உன்னுடனே இருக்கிறேன்; திகையாதே, நான் உன் தேவன்; நான் உன்னைப் பலப்படுத்தி உனக்குச் சகாயம்பண்ணுவேன்; என் நீதியின் வலதுகரத்தினால் உன்னைத் தாங்குவேன்."
+   "ta": "நீ பயப்படாதே, நான் உன்னுடனே இருக்கிறேன்; திகையாதே, நான் உன் தேவன்; நான் உன்னைப் பலப்படுத்தி உனக்குச் சகாயம்பண்ணுவேன்; என் நீதியின் வலதுகரத்தினால் உன்னைத் தாங்குவேன்.",
+   "zh": "你不要害怕，因为我与你同在； 不要惊惶，因为我是你的神。 我必坚固你，我必帮助你； 我必用我公义的右手扶持你。",
+   "ref_zh": "以赛亚书 41:10",
+   "vi": "Đừng sợ, vì ta ở với ngươi; chớ kinh khiếp, vì ta là Đức Chúa Trời ngươi! Ta sẽ bổ sức cho ngươi; phải, ta sẽ giúp đỡ ngươi, lấy tay hữu công bình ta mà nâng đỡ ngươi.",
+   "ref_vi": "Ê-sai 41:10",
+   "ref_id": "Yesaya 41:10"
   },
   {
-   "id": 7,
+   "id": "Datanglah kepada-Ku, semua yang letih lesu dan berbeban berat, dan Aku akan memberimu kelegaan.",
    "topic": "comfort",
    "ref_en": "Matthew 11:28",
    "ref_ta": "மத்தேயு 11:28",
    "en": "Come unto me, all ye that labour and are heavy laden, and I will give you rest.",
-   "ta": "வருத்தப்பட்டுப் பாரஞ்சுமக்கிறவர்களே! நீங்கள் எல்லாரும் என்னிடத்தில் வாருங்கள்; நான் உங்களுக்கு இளைப்பாறுதல் தருவேன்."
+   "ta": "வருத்தப்பட்டுப் பாரஞ்சுமக்கிறவர்களே! நீங்கள் எல்லாரும் என்னிடத்தில் வாருங்கள்; நான் உங்களுக்கு இளைப்பாறுதல் தருவேன்.",
+   "zh": "凡劳苦担重担的人可以到我这里来，我就使你们得安息。",
+   "ref_zh": "马太福音 11:28",
+   "vi": "Hỡi những kẻ mệt mỏi và gánh nặng, hãy đến cùng ta, ta sẽ cho các ngươi được yên nghỉ.",
+   "ref_vi": "Ma-thi-ơ 11:28",
+   "ref_id": "Matius 11:28"
   },
   {
-   "id": 8,
+   "id": "Kepada pemimpin pujian: dari anak-anak Korah menurut Alamot. Sebuah nyanyian. (46-2) Allah adalah tempat perlindungan dan kekuatan kita. Dia sungguh-sungguh pertolongan kita pada waktu-waktu kesusahan.",
    "topic": "strength",
    "ref_en": "Psalm 46:1",
    "ref_ta": "சங்கீதம் 46:1",
    "en": "God is our refuge and strength, a very present help in trouble.",
-   "ta": "தேவன் நமக்கு அடைக்கலமும் பெலனும், ஆபத்துக்காலத்தில் அநுகூலமான துணையுமானவர்."
+   "ta": "தேவன் நமக்கு அடைக்கலமும் பெலனும், ஆபத்துக்காலத்தில் அநுகூலமான துணையுமானவர்.",
+   "zh": "可拉后裔的诗歌，交与伶长。调用女音。 神是我们的避难所，是我们的力量， 是我们在患难中随时的帮助。",
+   "ref_zh": "诗篇 46:1",
+   "vi": "Đức Chúa Trời là nơi nương náu và sức lực của chúng tôi, Ngài sẵn giúp đỡ trong cơn gian truân.",
+   "ref_vi": "Thi Thiên 46:1",
+   "ref_id": "Mazmur 46:1"
   },
   {
-   "id": 9,
+   "id": "Kita tahu bahwa segala sesuatu bekerja bersama-sama untuk kebaikan, bagi mereka yang mengasihi Allah, yaitu mereka yang dipanggil sesuai dengan rencana Allah.",
    "topic": "hope",
    "ref_en": "Romans 8:28",
    "ref_ta": "ரோமர் 8:28",
    "en": "And we know that all things work together for good to them that love God, to them who are the called according to his purpose.",
-   "ta": "அன்றியும், அவருடைய தீர்மானத்தின்படி அழைக்கப்பட்டவர்களாய் தேவனிடத்தில் அன்புகூருகிறவர்களுக்குச் சகலமும் நன்மைக்கேதுவாக நடக்கிறதென்று அறிந்திருக்கிறோம்."
+   "ta": "அன்றியும், அவருடைய தீர்மானத்தின்படி அழைக்கப்பட்டவர்களாய் தேவனிடத்தில் அன்புகூருகிறவர்களுக்குச் சகலமும் நன்மைக்கேதுவாக நடக்கிறதென்று அறிந்திருக்கிறோம்.",
+   "zh": "我们晓得万事都互相效力，叫爱神的人得益处，就是按他旨意被召的人。",
+   "ref_zh": "罗马书 8:28",
+   "vi": "Vả, chúng ta biết rằng mọi sự hiệp lại làm ích cho kẻ yêu mến Đức Chúa Trời, tức là cho kẻ được gọi theo ý muốn Ngài đã định.",
+   "ref_vi": "Rô-ma 8:28",
+   "ref_id": "Roma 8:28"
   },
   {
-   "id": 10,
+   "id": "Firman-Mu adalah pelita bagi kakiku, dan terang bagi jalanku.",
    "topic": "guidance",
    "ref_en": "Psalm 119:105",
    "ref_ta": "சங்கீதம் 119:105",
    "en": "Thy word is a lamp unto my feet, and a light unto my path.",
-   "ta": "உம்முடைய வசனம் என் கால்களுக்குத் தீபமும், என் பாதைக்கு வெளிச்சமுமாயிருக்கிறது."
+   "ta": "உம்முடைய வசனம் என் கால்களுக்குத் தீபமும், என் பாதைக்கு வெளிச்சமுமாயிருக்கிறது.",
+   "zh": "你的话是我脚前的灯， 是我路上的光。",
+   "ref_zh": "诗篇 119:105",
+   "vi": "Lời Chúa là ngọn đèn cho chân tôi, Aùnh sáng cho đường lối tôi.",
+   "ref_vi": "Thi Thiên 119:105",
+   "ref_id": "Mazmur 119:105"
   },
   {
-   "id": 11,
+   "id": "Bukankah sudah Aku perintahkan kepadamu, jadilah kuat dan berani? Jangan takut atau gentar karena TUHAN, Allahmu, menyertaimu ke mana pun kamu pergi.”",
    "topic": "strength",
    "ref_en": "Joshua 1:9",
    "ref_ta": "யோசுவா 1:9",
    "en": "Have not I commanded thee? Be strong and of a good courage; be not afraid, neither be thou dismayed: for the LORD thy God is with thee whithersoever thou goest.",
-   "ta": "நான் உனக்குக் கட்டளையிடவில்லையா? பலங்கொண்டு திடமனதாயிரு; திகையாதே, கலங்காதே; நீ போகும் இடமெல்லாம் உன் தேவனாகிய கர்த்தர் உன்னோடே இருக்கிறார் என்றார்."
+   "ta": "நான் உனக்குக் கட்டளையிடவில்லையா? பலங்கொண்டு திடமனதாயிரு; திகையாதே, கலங்காதே; நீ போகும் இடமெல்லாம் உன் தேவனாகிய கர்த்தர் உன்னோடே இருக்கிறார் என்றார்.",
+   "zh": "我岂没有吩咐你吗？你当刚强壮胆！不要惧怕，也不要惊惶；因为你无论往哪里去，耶和华—你的神必与你同在。」",
+   "ref_zh": "约书亚记 1:9",
+   "vi": "Ta há không có phán dặn ngươi sao? Hãy vững lòng bền chí, chớ run sợ, chớ kinh khủng; vì Giê-hô-va Đức Chúa Trời ngươi vẫn ở cùng ngươi trong mọi nơi ngươi đi.",
+   "ref_vi": "Giô-suê 1:9",
+   "ref_id": "Yosua 1:9"
   },
   {
-   "id": 12,
+   "id": "Akan tetapi, carilah dahulu Kerajaan dan kebenaran-Nya, dan semuanya itu akan ditambahkan kepadamu.",
    "topic": "faith",
    "ref_en": "Matthew 6:33",
    "ref_ta": "மத்தேயு 6:33",
    "en": "But seek ye first the kingdom of God, and his righteousness; and all these things shall be added unto you.",
-   "ta": "முதலாவது தேவனுடைய ராஜ்யத்தையும் அவருடைய நீதியையும் தேடுங்கள்; அப்பொழுது இவைகளெல்லாம் உங்களுக்குக் கூடக் கொடுக்கப்படும்."
+   "ta": "முதலாவது தேவனுடைய ராஜ்யத்தையும் அவருடைய நீதியையும் தேடுங்கள்; அப்பொழுது இவைகளெல்லாம் உங்களுக்குக் கூடக் கொடுக்கப்படும்.",
+   "zh": "你们要先求他的国和他的义，这些东西都要加给你们了。",
+   "ref_zh": "马太福音 6:33",
+   "vi": "Nhưng trước hết, hãy tìm kiếm nước Đức Chúa Trời và sự công bình của Ngài, thì Ngài sẽ cho thêm các ngươi mọi điều ấy nữa.",
+   "ref_vi": "Ma-thi-ơ 6:33",
+   "ref_id": "Matius 6:33"
   },
   {
-   "id": 13,
+   "id": "Serahkanlah semua kekhawatiranmu kepada-Nya karena Dia yang memelihara kamu.",
    "topic": "peace",
    "ref_en": "1 Peter 5:7",
    "ref_ta": "1 பேதுரு 5:7",
    "en": "Casting all your care upon him; for he careth for you.",
-   "ta": "அவர் உங்களை விசாரிக்கிறவரானபடியால், உங்கள் கவலைகளையெல்லாம் அவர்மேல் வைத்துவிடுங்கள்."
+   "ta": "அவர் உங்களை விசாரிக்கிறவரானபடியால், உங்கள் கவலைகளையெல்லாம் அவர்மேல் வைத்துவிடுங்கள்.",
+   "zh": "你们要将一切的忧虑卸给神，因为他顾念你们。",
+   "ref_zh": "彼得前书 5:7",
+   "vi": "lại hãy trao mọi điều lo lắng mình cho Ngài, vì Ngài hay săn sóc anh em.",
+   "ref_vi": "I Phi-e-rơ 5:7",
+   "ref_id": "1 Petrus 5:7"
   },
   {
-   "id": 14,
+   "id": "Inilah hari yang telah TUHAN jadikan, mari kita bersorak dan bersuka di dalamnya.",
    "topic": "praise",
    "ref_en": "Psalm 118:24",
    "ref_ta": "சங்கீதம் 118:24",
    "en": "This is the day which the LORD hath made; we will rejoice and be glad in it.",
-   "ta": "இது கர்த்தர் உண்டுபண்ணின நாள், இதிலே களிகூர்ந்து மகிழக்கடவோம்."
+   "ta": "இது கர்த்தர் உண்டுபண்ணின நாள், இதிலே களிகூர்ந்து மகிழக்கடவோம்.",
+   "zh": "这是耶和华所定的日子， 我们在其中要高兴欢喜！",
+   "ref_zh": "诗篇 118:24",
+   "vi": "Nầy là ngày Đức Giê-hô-va làm nên, Chúng tôi sẽ mừng rỡ và vui vẻ trong ngày ấy.",
+   "ref_vi": "Thi Thiên 118:24",
+   "ref_id": "Mazmur 118:24"
   },
   {
-   "id": 15,
+   "id": "Akan tetapi, mereka yang menanti-nantikan TUHAN akan memperoleh kekuatan baru. Mereka akan naik dengan sayap-sayap, seperti burung rajawali. Mereka akan berlari, tetapi tidak menjadi lesu, mereka akan berjalan, tetapi tidak menjadi letih.",
    "topic": "strength",
    "ref_en": "Isaiah 40:31",
    "ref_ta": "ஏசாயா 40:31",
    "en": "But they that wait upon the LORD shall renew their strength; they shall mount up with wings as eagles; they shall run, and not be weary; and they shall walk, and not faint.",
-   "ta": "கர்த்தருக்குக் காத்திருக்கிறவர்களோ புதுப்பெலன் அடைந்து, கழுகுகளைப்போலச் செட்டைகளை அடித்து எழும்புவார்கள்; அவர்கள் ஓடினாலும் இளைப்படையார்கள், நடந்தாலும் சோர்ந்துபோகார்கள்."
+   "ta": "கர்த்தருக்குக் காத்திருக்கிறவர்களோ புதுப்பெலன் அடைந்து, கழுகுகளைப்போலச் செட்டைகளை அடித்து எழும்புவார்கள்; அவர்கள் ஓடினாலும் இளைப்படையார்கள், நடந்தாலும் சோர்ந்துபோகார்கள்.",
+   "zh": "但那等候耶和华的必从新得力。 他们必如鹰展翅上腾； 他们奔跑却不困倦， 行走却不疲乏。",
+   "ref_zh": "以赛亚书 40:31",
+   "vi": "Nhưng ai trông đợi Đức Giê-hô-va thì chắc được sức mới, cất cánh bay cao như chim ưng; chạy mà không mệt nhọc, đi mà không mòn mỏi.",
+   "ref_vi": "Ê-sai 40:31",
+   "ref_id": "Yesaya 40:31"
   },
   {
-   "id": 16,
+   "id": "Yesus berkata kepadanya, “Akulah jalan, dan kebenaran, dan kehidupan. Tidak ada seorang pun yang datang kepada Bapa kalau tidak melalui Aku.",
    "topic": "faith",
    "ref_en": "John 14:6",
    "ref_ta": "யோவான் 14:6",
    "en": "Jesus saith unto him, I am the way, the truth, and the life: no man cometh unto the Father, but by me.",
-   "ta": "அதற்கு இயேசு: நானே வழியும் சத்தியமும் ஜீவனுமாயிருக்கிறேன்; என்னாலேயல்லாமல் ஒருவனும் பிதாவினிடத்தில் வரான்."
+   "ta": "அதற்கு இயேசு: நானே வழியும் சத்தியமும் ஜீவனுமாயிருக்கிறேன்; என்னாலேயல்லாமல் ஒருவனும் பிதாவினிடத்தில் வரான்.",
+   "zh": "耶稣说：「我就是道路、真理、生命；若不借着我，没有人能到父那里去。",
+   "ref_zh": "约翰福音 14:6",
+   "vi": "Vậy Đức Chúa Jêsus đáp rằng: Ta là đường đi, lẽ thật, và sự sống; chẳng bởi ta thì không ai được đến cùng Cha.",
+   "ref_vi": "Giăng 14:6",
+   "ref_id": "Yohanes 14:6"
   },
   {
-   "id": 17,
+   "id": "Serahkan jalanmu kepada TUHAN, percayalah kepada-Nya, dan Dia akan bertindak.",
    "topic": "guidance",
    "ref_en": "Psalm 37:5",
    "ref_ta": "சங்கீதம் 37:5",
    "en": "Commit thy way unto the LORD; trust also in him; and he shall bring it to pass.",
-   "ta": "உன் வழியைக் கர்த்தருக்கு ஒப்புவித்து, அவர்மேல் நம்பிக்கையாயிரு; அவரே காரியத்தை வாய்க்கப்பண்ணுவார்."
+   "ta": "உன் வழியைக் கர்த்தருக்கு ஒப்புவித்து, அவர்மேல் நம்பிக்கையாயிரு; அவரே காரியத்தை வாய்க்கப்பண்ணுவார்.",
+   "zh": "当将你的事交托耶和华， 并倚靠他，他就必成全。",
+   "ref_zh": "诗篇 37:5",
+   "vi": "Hãy phó thác đường lối mình cho Đức Giê-hô-va, Và nhờ cậy nơi Ngài, thì Ngài sẽ làm thành việc ấy.",
+   "ref_vi": "Thi Thiên 37:5",
+   "ref_id": "Mazmur 37:5"
   },
   {
-   "id": 18,
+   "id": "Kasih setia TUHAN tidak pernah habis, rahmat-Nya tidak pernah berakhir, selalu baru setiap pagi; besarlah kesetiaan-Mu.",
    "topic": "hope",
    "ref_en": "Lamentations 3:22-23",
    "ref_ta": "புலம்பல் 3:22-23",
    "en": "It is of the LORD's mercies that we are not consumed, because his compassions fail not. They are new every morning: great is thy faithfulness.",
-   "ta": "நாம் நிர்மூலமாகாதிருக்கிறது கர்த்தருடைய கிருபையே; அவருடைய இரக்கங்களுக்கு முடிவில்லை. அவைகள் காலைதோறும் புதியவைகள்; உமது உண்மை பெரிதாயிருக்கிறது."
+   "ta": "நாம் நிர்மூலமாகாதிருக்கிறது கர்த்தருடைய கிருபையே; அவருடைய இரக்கங்களுக்கு முடிவில்லை. அவைகள் காலைதோறும் புதியவைகள்; உமது உண்மை பெரிதாயிருக்கிறது.",
+   "zh": "我们不致消灭， 是出于耶和华诸般的慈爱； 是因他的怜悯不致断绝。 每早晨，这都是新的； 你的诚实极其广大！",
+   "ref_zh": "耶利米哀歌 3:22-23",
+   "vi": "Aáy là nhờ sự nhân từ Đức Giê-hô-va mà chúng ta chưa tuyệt. Vì sự thương xót của Ngài chẳng dứt. Mỗi buổi sáng thì lại mới luôn, sự thành tín Ngài là lớn lắm.",
+   "ref_vi": "Ca Thương 3:22-23",
+   "ref_id": "Ratapan 3:22-23"
   },
   {
-   "id": 19,
+   "id": "Orang yang tidak mengasihi tidak mengenal Allah karena Allah adalah kasih.",
    "topic": "love",
    "ref_en": "1 John 4:8",
    "ref_ta": "1 யோவான் 4:8",
    "en": "He that loveth not knoweth not God; for God is love.",
-   "ta": "அன்பில்லாதவன் தேவனை அறியான்; தேவன் அன்பாகவே இருக்கிறார்."
+   "ta": "அன்பில்லாதவன் தேவனை அறியான்; தேவன் அன்பாகவே இருக்கிறார்.",
+   "zh": "没有爱心的，就不认识神，因为神就是爱。",
+   "ref_zh": "约翰一书 4:8",
+   "vi": "Ai chẳng yêu, thì không biết Đức Chúa Trời; vì Đức Chúa Trời là sự yêu thương.",
+   "ref_vi": "I Giăng 4:8",
+   "ref_id": "1 Yohanes 4:8"
   },
   {
-   "id": 20,
+   "id": "Nyanyian Daud. TUHAN adalah terangku dan keselamatanku, kepada siapa aku harus takut? TUHAN adalah tempat perlindungan hidupku, kepada siapa aku harus gemetar?",
    "topic": "faith",
    "ref_en": "Psalm 27:1",
    "ref_ta": "சங்கீதம் 27:1",
    "en": "The LORD is my light and my salvation; whom shall I fear? the LORD is the strength of my life; of whom shall I be afraid?",
-   "ta": "கர்த்தர் என் வெளிச்சமும் என் இரட்சிப்புமானவர், யாருக்குப் பயப்படுவேன்? கர்த்தர் என் ஜீவனுக்குப் பெலனானவர், யாருக்கு அஞ்சுவேன்?"
+   "ta": "கர்த்தர் என் வெளிச்சமும் என் இரட்சிப்புமானவர், யாருக்குப் பயப்படுவேன்? கர்த்தர் என் ஜீவனுக்குப் பெலனானவர், யாருக்கு அஞ்சுவேன்?",
+   "zh": "大卫的诗。 耶和华是我的亮光，是我的拯救， 我还怕谁呢？ 耶和华是我性命的保障， 我还惧谁呢？",
+   "ref_zh": "诗篇 27:1",
+   "vi": "Đức Giê-hô-va là ánh sáng và là sự cứu rỗi tôi: Tôi sẽ sợ ai? Đức Giê-hô-va là đồn lũy của mạng sống tôi: Tôi sẽ hãi hùng ai?",
+   "ref_vi": "Thi Thiên 27:1",
+   "ref_id": "Mazmur 27:1"
   },
   {
-   "id": 21,
+   "id": "Diberkatilah mereka yang membawa damai sebab mereka akan disebut anak-anak Allah.",
    "topic": "peace",
    "ref_en": "Matthew 5:9",
    "ref_ta": "மத்தேயு 5:9",
    "en": "Blessed are the peacemakers: for they shall be called the children of God.",
-   "ta": "சமாதானம்பண்ணுகிறவர்கள் பாக்கியவான்கள்; அவர்கள் தேவனுடைய புத்திரர் என்னப்படுவார்கள்."
+   "ta": "சமாதானம்பண்ணுகிறவர்கள் பாக்கியவான்கள்; அவர்கள் தேவனுடைய புத்திரர் என்னப்படுவார்கள்.",
+   "zh": "使人和睦的人有福了！ 因为他们必称为神的儿子。",
+   "ref_zh": "马太福音 5:9",
+   "vi": "Phước cho những kẻ làm cho người hòa thuận, vì sẽ được gọi là con Đức Chúa Trời!",
+   "ref_vi": "Ma-thi-ơ 5:9",
+   "ref_id": "Matius 5:9"
   },
   {
-   "id": 22,
+   "id": "dan kamu akan mengetahui kebenaran, dan kebenaran itu akan membebaskan kamu.”",
    "topic": "faith",
    "ref_en": "John 8:32",
    "ref_ta": "யோவான் 8:32",
    "en": "And ye shall know the truth, and the truth shall make you free.",
-   "ta": "சத்தியத்தையும் அறிவீர்கள், சத்தியம் உங்களை விடுதலையாக்கும் என்றார்."
+   "ta": "சத்தியத்தையும் அறிவீர்கள், சத்தியம் உங்களை விடுதலையாக்கும் என்றார்.",
+   "zh": "你们必晓得真理，真理必叫你们得以自由。」",
+   "ref_zh": "约翰福音 8:32",
+   "vi": "các ngươi sẽ biết lẽ thật, và lẽ thật sẽ buông tha các ngươi.",
+   "ref_vi": "Giăng 8:32",
+   "ref_id": "Yohanes 8:32"
   },
   {
-   "id": 23,
+   "id": "Iman adalah dasar atas hal-hal yang kita harapkan, dan bukti dari hal-hal yang tidak kelihatan.",
    "topic": "faith",
    "ref_en": "Hebrews 11:1",
    "ref_ta": "எபிரெயர் 11:1",
    "en": "Now faith is the substance of things hoped for, the evidence of things not seen.",
-   "ta": "விசுவாசமானது நம்பப்படுகிறவைகளின் உறுதியும், காணப்படாதவைகளின் நிச்சயமுமாயிருக்கிறது."
+   "ta": "விசுவாசமானது நம்பப்படுகிறவைகளின் உறுதியும், காணப்படாதவைகளின் நிச்சயமுமாயிருக்கிறது.",
+   "zh": "信就是所望之事的实底，是未见之事的确据。",
+   "ref_zh": "希伯来书 11:1",
+   "vi": "Vả, đức tin là sự biết chắc vững vàng của những điều mình đang trông mong là bằng cớ của những điều mình chẳng xem thấy.",
+   "ref_vi": "Hê-bơ-rơ 11:1",
+   "ref_id": "Ibrani 11:1"
   },
   {
-   "id": 24,
+   "id": "Nyanyian Ziarah. Aku mengangkat mataku ke bukit-bukit, dari mana pertolonganku datang? Pertolonganku datang dari TUHAN, yang menjadikan langit dan bumi.",
    "topic": "strength",
    "ref_en": "Psalm 121:1-2",
    "ref_ta": "சங்கீதம் 121:1-2",
    "en": "I will lift up mine eyes unto the hills, from whence cometh my help. My help cometh from the LORD, which made heaven and earth.",
-   "ta": "எனக்கு ஒத்தாசை வரும் பர்வதங்களுக்கு நேராக என் கண்களை ஏறெடுக்கிறேன். வானத்தையும் பூமியையும் உண்டாக்கின கர்த்தரிடத்திலிருந்து எனக்கு ஒத்தாசை வரும்."
+   "ta": "எனக்கு ஒத்தாசை வரும் பர்வதங்களுக்கு நேராக என் கண்களை ஏறெடுக்கிறேன். வானத்தையும் பூமியையும் உண்டாக்கின கர்த்தரிடத்திலிருந்து எனக்கு ஒத்தாசை வரும்.",
+   "zh": "上行之诗。 我要向山举目； 我的帮助从何而来？ 我的帮助 从造天地的耶和华而来。",
+   "ref_zh": "诗篇 121:1-2",
+   "vi": "Tôi ngước mắt lên trên núi: Sự tiếp trợ tôi đến từ đâu? Sự tiếp trợ tôi đến từ Đức Giê-hô-va, Là Đấng đã dựng nên trời và đất.",
+   "ref_vi": "Thi Thiên 121:1-2",
+   "ref_id": "Mazmur 121:1-2"
   },
   {
-   "id": 25,
+   "id": "Bersukacitalah dalam pengharapan, tabahlah dalam kesusahan, dan bertekunlah dalam doa!",
    "topic": "hope",
    "ref_en": "Romans 12:12",
    "ref_ta": "ரோமர் 12:12",
    "en": "Rejoicing in hope; patient in tribulation; continuing instant in prayer.",
-   "ta": "நம்பிக்கையிலே சந்தோஷமாயிருங்கள்; உபத்திரவத்திலே பொறுமையாயிருங்கள்; ஜெபத்திலே உறுதியாய்த் தரித்திருங்கள்."
+   "ta": "நம்பிக்கையிலே சந்தோஷமாயிருங்கள்; உபத்திரவத்திலே பொறுமையாயிருங்கள்; ஜெபத்திலே உறுதியாய்த் தரித்திருங்கள்.",
+   "zh": "在指望中要喜乐；在患难中要忍耐；祷告要恒切。",
+   "ref_zh": "罗马书 12:12",
+   "vi": "Hãy vui mừng trong sự trông cậy, nhịn nhục trong sự hoạn nạn, bền lòng mà cầu nguyện.",
+   "ref_vi": "Rô-ma 12:12",
+   "ref_id": "Roma 12:12"
   },
   {
-   "id": 26,
+   "id": "Akan tetapi, buah Roh adalah kasih, sukacita, damai sejahtera, kesabaran, keramahan, kebaikan, kesetiaan, kelemahlembutan, dan penguasaan diri. Tidak ada hukum yang melawan hal-hal ini.",
    "topic": "love",
    "ref_en": "Galatians 5:22-23",
    "ref_ta": "கலாத்தியர் 5:22-23",
    "en": "But the fruit of the Spirit is love, joy, peace, longsuffering, gentleness, goodness, faith, meekness, temperance: against such there is no law.",
-   "ta": "ஆவியின் கனியோ, அன்பு, சந்தோஷம், சமாதானம், நீடியபொறுமை, தயவு, நற்குணம், விசுவாசம், சாந்தம், இச்சையடக்கம்; இப்படிப்பட்டவைகளுக்கு விரோதமான பிரமாணம் ஒன்றுமில்லை."
+   "ta": "ஆவியின் கனியோ, அன்பு, சந்தோஷம், சமாதானம், நீடியபொறுமை, தயவு, நற்குணம், விசுவாசம், சாந்தம், இச்சையடக்கம்; இப்படிப்பட்டவைகளுக்கு விரோதமான பிரமாணம் ஒன்றுமில்லை.",
+   "zh": "圣灵所结的果子，就是仁爱、喜乐、和平、忍耐、恩慈、良善、信实、 温柔、节制。这样的事没有律法禁止。",
+   "ref_zh": "加拉太书 5:22-23",
+   "vi": "Nhưng trái của Thánh Linh, ấy là lòng yêu thương, sự vui mừng, bình an, nhịn nhục, nhân từ, hiền lành, trung tín, mềm mại, tiết độ: không có luật pháp nào cấm các sự đó.",
+   "ref_vi": "Ga-la-ti 5:22-23",
+   "ref_id": "Galatia 5:22-23"
   },
   {
-   "id": 27,
+   "id": "(34-9) Rasakanlah dan lihatlah bahwa TUHAN itu baik! Diberkatilah orang yang mencari perlindungan dalam Dia!",
    "topic": "praise",
    "ref_en": "Psalm 34:8",
    "ref_ta": "சங்கீதம் 34:8",
    "en": "O taste and see that the LORD is good: blessed is the man that trusteth in him.",
-   "ta": "கர்த்தர் நல்லவர் என்பதை ருசித்துப்பாருங்கள்; அவர்மேல் நம்பிக்கையாயிருக்கிற மனுஷன் பாக்கியவான்."
+   "ta": "கர்த்தர் நல்லவர் என்பதை ருசித்துப்பாருங்கள்; அவர்மேல் நம்பிக்கையாயிருக்கிற மனுஷன் பாக்கியவான்.",
+   "zh": "你们要尝尝主恩的滋味，便知道他是美善； 投靠他的人有福了！",
+   "ref_zh": "诗篇 34:8",
+   "vi": "Khá nếm thử xem Đức Giê-hô-va tốt lành dường bao! Phước cho người nào nương náu mình nơi Ngài!",
+   "ref_vi": "Thi Thiên 34:8",
+   "ref_id": "Mazmur 34:8"
   },
   {
-   "id": 28,
+   "id": "Sebab, Allah tidak memberikan kepada kita roh ketakutan, melainkan roh kekuatan, kasih, dan penguasaan diri.",
    "topic": "strength",
    "ref_en": "2 Timothy 1:7",
    "ref_ta": "2 தீமோத்தேயு 1:7",
    "en": "For God hath not given us the spirit of fear; but of power, and of love, and of a sound mind.",
-   "ta": "தேவன் நமக்குப் பயமுள்ள ஆவியைக் கொடாமல், பலமும் அன்பும் தெளிந்த புத்தியுமுள்ள ஆவியையே கொடுத்திருக்கிறார்."
+   "ta": "தேவன் நமக்குப் பயமுள்ள ஆவியைக் கொடாமல், பலமும் அன்பும் தெளிந்த புத்தியுமுள்ள ஆவியையே கொடுத்திருக்கிறார்.",
+   "zh": "因为神赐给我们，不是胆怯的心，乃是刚强、仁爱、谨守的心。",
+   "ref_zh": "提摩太后书 1:7",
+   "vi": "Vì Đức Chúa Trời chẳng ban cho chúng ta tâm thần nhút nhát, bèn là tâm thần mạnh mẽ, có tình thương yêu và dè giữ.",
+   "ref_vi": "II Ti-mô-thê 1:7",
+   "ref_id": "2 Timotius 1:7"
   },
   {
-   "id": 29,
+   "id": "ajarkanlah mereka untuk menaati semua yang Aku perintahkan kepadamu; dan lihat, Aku selalu bersamamu, bahkan sampai kepada akhir zaman.”",
    "topic": "comfort",
    "ref_en": "Matthew 28:20",
    "ref_ta": "மத்தேயு 28:20",
    "en": "Lo, I am with you alway, even unto the end of the world. Amen.",
-   "ta": "இதோ, உலகத்தின் முடிவுபரியந்தம் சகல நாட்களிலும் நான் உங்களுடனேகூட இருக்கிறேன் என்றார். ஆமென்."
+   "ta": "இதோ, உலகத்தின் முடிவுபரியந்தம் சகல நாட்களிலும் நான் உங்களுடனேகூட இருக்கிறேன் என்றார். ஆமென்.",
+   "zh": "凡我所吩咐你们的，都教训他们遵守，我就常与你们同在，直到世界的末了。」",
+   "ref_zh": "马太福音 28:20",
+   "vi": "và dạy họ giữ hết cả mọi điều mà ta đã truyền cho các ngươi. Và nầy, ta thường ở cùng các ngươi luôn cho đến tận thế.",
+   "ref_vi": "Ma-thi-ơ 28:20",
+   "ref_id": "Matius 28:20"
   },
   {
-   "id": 30,
+   "id": "TUHAN akan berperang bagimu dan kamu tinggal diam saja.”",
    "topic": "peace",
    "ref_en": "Exodus 14:14",
    "ref_ta": "யாத்திராகமம் 14:14",
    "en": "The LORD shall fight for you, and ye shall hold your peace.",
-   "ta": "கர்த்தர் உங்களுக்காக யுத்தம்பண்ணுவார்; நீங்கள் சும்மாயிருப்பீர்கள் என்றான்."
+   "ta": "கர்த்தர் உங்களுக்காக யுத்தம்பண்ணுவார்; நீங்கள் சும்மாயிருப்பீர்கள் என்றான்.",
+   "zh": "耶和华必为你们争战；你们只管静默，不要作声。」",
+   "ref_zh": "出埃及记 14:14",
+   "vi": "Đức Giê-hô-va sẽ chiến cự cho, còn các ngươi cứ yên lặng.",
+   "ref_vi": "Xuất Ê-díp-tô Ký 14:14",
+   "ref_id": "Keluaran 14:14"
   },
   {
-   "id": 31,
+   "id": "Biarlah segala yang bernapas memuji TUHAN! Haleluya!",
    "topic": "praise",
    "ref_en": "Psalm 150:6",
    "ref_ta": "சங்கீதம் 150:6",
    "en": "Let every thing that hath breath praise the LORD. Praise ye the LORD.",
-   "ta": "சுவாசமுள்ள யாவும் கர்த்தரைத் துதிப்பதாக. அல்லேலூயா."
+   "ta": "சுவாசமுள்ள யாவும் கர்த்தரைத் துதிப்பதாக. அல்லேலூயா.",
+   "zh": "凡有气息的都要赞美耶和华！ 你们要赞美耶和华！",
+   "ref_zh": "诗篇 150:6",
+   "vi": "Phàm vật chi thở, hãy ngợi khen Đức Giê-hô-va! Ha-lê-lu-gia!",
+   "ref_vi": "Thi Thiên 150:6",
+   "ref_id": "Mazmur 150:6"
   }
  ]
 }
