@@ -1,7 +1,7 @@
 package com.biblewordings.app.ui
 
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
@@ -154,7 +154,7 @@ fun AppRoot(initialTab: Int) {
             },
             bottomBar = {
                 // Floating, narrower menu; hidden while typing so the keyboard has room.
-                if (!fullScreen && !WindowInsets.isImeVisible) FloatingNavBar(
+                if (!fullScreen && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) == 0) FloatingNavBar(
                     items = listOf(
                         Icons.Filled.Today to tr("Today", "இன்று"),
                         Icons.AutoMirrored.Filled.MenuBook to tr("Bible", "வேதாகமம்"),
