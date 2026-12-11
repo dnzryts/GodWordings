@@ -113,6 +113,7 @@ class CommunityTest {
         assertTrue(Alert.Kind.ANNOUNCEMENT in memberAlerts, "$memberAlerts")
         assertTrue(Alert.Kind.REPLY in memberAlerts, "$memberAlerts")
         assertTrue(Alert.Kind.DIRECT in memberAlerts, "$memberAlerts")
+        member.sendDirect(cid, member.uid, "Thursday works, thank you!")
         val pastorAlerts = pastor.alerts(since).map { it.kind }
         assertTrue(Alert.Kind.REQUEST in pastorAlerts, "$pastorAlerts")
         assertTrue(Alert.Kind.DIRECT in pastorAlerts, "$pastorAlerts")

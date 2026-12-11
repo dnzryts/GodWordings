@@ -13,6 +13,7 @@ import com.biblewordings.app.platform.Platform
 import com.biblewordings.app.platform.Time
 
 import androidx.compose.material.icons.filled.OndemandVideo
+import androidx.compose.material.icons.filled.Church
 import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Box
@@ -134,7 +135,7 @@ fun AppRoot(initialTab: Int) {
 
         val titles = listOf(
             tr("Bible Wordings", "வேத வசனங்கள்"), tr("Holy Bible", "பரிசுத்த வேதாகமம்"),
-            tr("Bible Stories", "வேதாகமக் கதைகள்"), tr("Prayer", "ஜெபம்"), tr("Sermons", "பிரசங்கங்கள்"),
+            tr("Bible Stories", "வேதாகமக் கதைகள்"), tr("Prayer", "ஜெபம்"), tr("My church", "என் திருச்சபை"),
         )
         val fullScreen = readingMode && tab == Tabs.BIBLE
         Scaffold(
@@ -156,7 +157,7 @@ fun AppRoot(initialTab: Int) {
                         Icons.AutoMirrored.Filled.MenuBook to tr("Bible", "வேதாகமம்"),
                         Icons.Filled.AutoStories to tr("Stories", "கதைகள்"),
                         Icons.Filled.VolunteerActivism to tr("Pray", "ஜெபம்"),
-                        Icons.Filled.OndemandVideo to tr("Sermons", "பிரசங்கம்"),
+                        Icons.Filled.Church to tr("Church", "சபை"),
                     )
                     items.forEachIndexed { i, (icon, label) ->
                         NavigationBarItem(
@@ -185,7 +186,7 @@ fun AppRoot(initialTab: Int) {
                         immersive = readingMode, onImmersive = { readingMode = it })
                     Tabs.STORIES -> StoriesScreen(state, settings) { openStoryId = it }
                     Tabs.PRAY -> PrayScreen(state, settings) { sub = SUB_CHURCH }
-                    Tabs.SERMONS -> SermonsScreen(state, settings, onOpenVideo = { openVideoId = it }, onEditNote = { editing = it })
+                    Tabs.SERMONS -> ChurchTabScreen(state, settings, onOpenVideo = { openVideoId = it }, onEditNote = { editing = it })
                 }
             }
         }

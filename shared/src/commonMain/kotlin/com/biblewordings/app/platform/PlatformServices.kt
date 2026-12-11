@@ -44,6 +44,13 @@ interface PlatformServices {
 
     fun exitApp()
 
+    /** Google sign-in: gives a Google ID token for [webClientId], or null with a reason. */
+    fun googleSignIn(webClientId: String, onResult: (idToken: String?, error: String?) -> Unit) =
+        onResult(null, "Google sign-in is not available on this device yet")
+
+    /** Turns background checks for church news on or off. */
+    fun syncCommunityChecks(enabled: Boolean) {}
+
     // UI pieces that must be native
     @Composable fun VideoPlayer(id: String, modifier: Modifier, onError: () -> Unit)
     @Composable fun Immersive(on: Boolean)
