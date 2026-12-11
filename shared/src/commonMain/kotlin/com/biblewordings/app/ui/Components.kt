@@ -1,5 +1,15 @@
 package com.biblewordings.app.ui
 
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import com.biblewordings.app.platform.LocalPlatform
 
 import androidx.compose.foundation.layout.Arrangement
@@ -174,3 +184,54 @@ fun DatePickDialog(initial: kotlinx.datetime.LocalDate, onPicked: (kotlinx.datet
 /** Back button / gesture handling (Android's back; a no-op on iPhone, which uses on-screen back buttons). */
 @Composable
 fun PlatformBackHandler(enabled: Boolean = true, onBack: () -> Unit) = LocalPlatform.current.BackHandler(enabled, onBack)
+
+
+/** Bottom menu as a floating rounded bar with side margins. */
+@Composable
+fun FloatingNavBar(items: List<Pair<androidx.compose.ui.graphics.vector.ImageVector, String>>, selected: Int, onSelect: (Int) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Box(
+        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 22.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            shape = RoundedCornerShape(32.dp), color = cs.surfaceContainerHigh,
+            shadowElevation = 12.dp, tonalElevation = 2.dp,
+            border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.5f)),
+            modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(),
+        ) {
+            Row(Modifier.height(66.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                items.forEachIndexed { i, (icon, label) ->
+                    val sel = i == selected
+                    val bg by androidx.compose.animation.animateColorAsState(if (sel) cs.primaryContainer else Color.Transparent, label = "navBg")
+                    val fg = if (sel) cs.onPrimaryContainer else cs.onSurfaceVariant
+                    Column(
+                        Modifier.weight(1f).padding(horizontal = 2.dp).clip(RoundedCornerShape(24.dp)).background(bg)
+                            .clickable { onSelect(i) }.padding(vertical = 7.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Icon(icon, label, tint = fg, modifier = Modifier.size(22.dp))
+                        Text(label, style = MaterialTheme.typography.labelSmall, color = fg, maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Leaves room for the on-screen keyboard, but only for the part of it that actually covers this
+ * view (plain imePadding() counts the bottom menu and system bar again and squeezes chats).
+ */
+@Composable
+fun Modifier.keyboardPadding(): Modifier {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val ime = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(density)
+    val windowHeight = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height
+    var gap by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val pad = (ime - gap).coerceAtLeast(0)
+    return this
+        .onGloballyPositioned { gap = (windowHeight - it.boundsInWindow().bottom).toInt().coerceAtLeast(0) }
+        .padding(bottom = with(density) { pad.toDp() })
+}

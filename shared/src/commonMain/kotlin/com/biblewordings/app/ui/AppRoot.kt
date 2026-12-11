@@ -151,21 +151,17 @@ fun AppRoot(initialTab: Int) {
                 )
             },
             bottomBar = {
-                if (!fullScreen) NavigationBar {
-                    val items = listOf(
+                // Floating, narrower menu; hidden while typing so the keyboard has room.
+                if (!fullScreen && !androidx.compose.foundation.layout.WindowInsets.isImeVisible) FloatingNavBar(
+                    items = listOf(
                         Icons.Filled.Today to tr("Today", "இன்று"),
                         Icons.AutoMirrored.Filled.MenuBook to tr("Bible", "வேதாகமம்"),
                         Icons.Filled.AutoStories to tr("Stories", "கதைகள்"),
                         Icons.Filled.VolunteerActivism to tr("Pray", "ஜெபம்"),
                         Icons.Filled.Church to tr("Church", "சபை"),
-                    )
-                    items.forEachIndexed { i, (icon, label) ->
-                        NavigationBarItem(
-                            selected = tab == i, onClick = { tab = i },
-                            icon = { Icon(icon, null) }, label = { Text(label, maxLines = 1) },
-                        )
-                    }
-                }
+                    ),
+                    selected = tab, onSelect = { tab = it },
+                )
             },
         ) { pad ->
             Box(Modifier.padding(if (fullScreen) androidx.compose.foundation.layout.PaddingValues(0.dp) else pad).fillMaxSize()) {

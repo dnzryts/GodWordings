@@ -304,7 +304,7 @@ private fun SignInPage(c: Community, s: Settings) {
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp).imePadding(),
+        Modifier.fillMaxSize().keyboardPadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Icon(Icons.Filled.Groups, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
@@ -954,7 +954,7 @@ private fun ChatView(
     LaunchedEffect(parent) { while (true) { pull(); delay(4_000) } }
     LaunchedEffect(messages.size) { if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1 + if (header != null) 1 else 0) }
 
-    Column(Modifier.fillMaxSize().imePadding()) {
+    Column(Modifier.fillMaxSize().keyboardPadding()) {
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (header != null) item { header() }
             if (!loaded) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
