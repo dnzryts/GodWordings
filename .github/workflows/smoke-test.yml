@@ -45,6 +45,9 @@ jobs:
             adb shell am force-stop com.biblewordings.app
             adb shell am start -W -n com.biblewordings.app/.MainActivity
             sleep 15
+            adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 || true
+            echo "=== Text on screen ==="
+            adb shell cat /sdcard/ui.xml | grep -o 'text="[^"]*"' | head -40 || true
             adb logcat -d > logcat.txt || true
             adb exec-out screencap -p > screen.png || true
             grep -E "AndroidRuntime|FATAL|Exception|com.biblewordings" logcat.txt | head -200 > crash.txt || true
