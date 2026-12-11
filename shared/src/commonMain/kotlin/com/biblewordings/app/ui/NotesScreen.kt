@@ -133,7 +133,7 @@ fun NotesScreen(state: AppState, s: Settings, onEdit: (Note) -> Unit) {
                 val answered = list.count { it.answered }
                 if (type == NoteType.PRAYER_REQUEST) {
                     Text(
-                        tr("$answered of ${list.size} answered 🙌", "${list.size}-ல் $answered பதில் கிடைத்தது 🙌"),
+                        trf("{0} of {1} answered 🙌", "{1}-ல் {0} பதில் கிடைத்தது 🙌", answered, list.size),
                         modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.primary,
                     )
                 }

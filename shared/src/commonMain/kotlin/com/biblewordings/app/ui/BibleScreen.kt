@@ -213,17 +213,18 @@ fun BibleScreen(
 @Composable
 private fun TranslationPicker(state: AppState, s: Settings) {
     var open by remember { mutableStateOf(false) }
+    val choices = Translation.forLang(s.lang)
     Box {
         AssistChip(
-            onClick = { if (s.lang == Lang.TA) open = true },
+            onClick = { if (choices.size > 1) open = true },
             label = { Text(s.bible.short) },
-            trailingIcon = { if (s.lang == Lang.TA) Icon(Icons.Filled.ArrowDropDown, null) },
+            trailingIcon = { if (choices.size > 1) Icon(Icons.Filled.ArrowDropDown, null) },
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            listOf(Translation.TA_UV, Translation.TA_IRV).forEach { t ->
+            choices.forEach { t ->
                 DropdownMenuItem(
-                    text = { Text(t.nameTa + if (t == s.tamilBible) "  ✓" else "") },
-                    onClick = { state.setTamilBible(t); open = false },
+                    text = { Text(t.native + if (t == s.bible) "  ✓" else "") },
+                    onClick = { state.setBible(t); open = false },
                 )
             }
         }
@@ -398,7 +399,7 @@ private fun ChapterPage(
     val tm = rememberTextMeasurer()
     val clipboard = LocalClipboardManager.current
     val book = state.bible.book(bookN)
-    val other = if (s.lang == Lang.EN) s.tamilBible else Translation.KJV
+    val other = s.bibleFor(s.second)
     val verses by produceState<List<String>?>(null, s.bible, bookN, chapter) {
         value = state.bible.chapter(s.bible, bookN, chapter)
     }
@@ -549,11 +550,7 @@ private fun VerseActions(
     }
 }
 
-private fun sourceNote(t: Translation) = when (t) {
-    Translation.KJV -> "King James Version (public domain)"
-    Translation.TA_UV -> "தமிழ் யூனியன் பதிப்பு — © Bible Society of India"
-    Translation.TA_IRV -> "Indian Revised Version (Tamil) — CC BY-SA 4.0, freebiblesindia.in"
-}
+private fun sourceNote(t: Translation) = t.credit
 
 
 @Composable
@@ -593,7 +590,7 @@ private fun BookList(state: AppState, s: Settings, onPick: (Int) -> Unit, onBack
                 ) {
                     Text(b.name(s.lang), Modifier.weight(1f), fontSize = 17.sp,
                         fontWeight = if (b.n == s.readBook) FontWeight.Bold else FontWeight.Normal)
-                    if (s.lang == Lang.TA) Text(b.en + "  ", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                    if (s.lang != Lang.EN) Text(b.en + "  ", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                     Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant) {
                         Text("${b.chapters}", Modifier.padding(horizontal = 10.dp, vertical = 2.dp), fontSize = 12.sp)
                     }
@@ -669,7 +666,7 @@ private fun SearchPane(state: AppState, s: Settings, onOpen: (SearchHit) -> Unit
             else -> {
                 if (results.isNotEmpty()) {
                     Text(
-                        tr("${results.size} verses", "${results.size} வசனங்கள்") + if (results.size >= 300) "+" else "",
+                        trf("{0} verses", "{0} வசனங்கள்", results.size) + if (results.size >= 300) "+" else "",
                         Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.primary,
                     )
                 }

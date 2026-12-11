@@ -1,5 +1,6 @@
 package com.biblewordings.app.platform
 
+import com.biblewordings.app.data.Lang
 import kotlinx.datetime.Clock
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -36,24 +37,55 @@ object Time {
         return "$h:" + t.minute.toString().padStart(2, '0') + if (t.hour < 12) " AM" else " PM"
     }
 
-    private val MONTHS_EN = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
-    private val MONTHS_TA = listOf("ஜனவரி", "பிப்ரவரி", "மார்ச்", "ஏப்ரல்", "மே", "ஜூன்", "ஜூலை", "ஆகஸ்ட்", "செப்டம்பர்", "அக்டோபர்", "நவம்பர்", "டிசம்பர்")
-    private val DAYS_EN = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
-    private val DAYS_TA = listOf("திங்கள்", "செவ்வாய்", "புதன்", "வியாழன்", "வெள்ளி", "சனி", "ஞாயிறு")
+    private val MONTHS = mapOf(
+        Lang.EN to listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"),
+        Lang.TA to listOf("ஜனவரி", "பிப்ரவரி", "மார்ச்", "ஏப்ரல்", "மே", "ஜூன்", "ஜூலை", "ஆகஸ்ட்", "செப்டம்பர்", "அக்டோபர்", "நவம்பர்", "டிசம்பர்"),
+        Lang.ID to listOf("Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"),
+    )
+    private val DAYS = mapOf(
+        Lang.EN to listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"),
+        Lang.TA to listOf("திங்கள்", "செவ்வாய்", "புதன்", "வியாழன்", "வெள்ளி", "சனி", "ஞாயிறு"),
+        Lang.ZH to listOf("星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"),
+        Lang.ID to listOf("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"),
+        Lang.VI to listOf("Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"),
+    )
 
-    fun monthName(m: Int, tamil: Boolean) = (if (tamil) MONTHS_TA else MONTHS_EN)[m - 1]
-    fun dayName(isoDay: Int, tamil: Boolean) = (if (tamil) DAYS_TA else DAYS_EN)[isoDay - 1]
+    fun monthName(m: Int, l: Lang): String = when (l) {
+        Lang.ZH -> "${m}月"
+        Lang.VI -> "tháng $m"
+        else -> MONTHS.getValue(l)[m - 1]
+    }
+    fun dayName(isoDay: Int, l: Lang): String = DAYS.getValue(l)[isoDay - 1]
+
+    /** Short weekday label for chips: "Mon", "周一", "Sen", "T2". */
+    fun dayShort(isoDay: Int, l: Lang): String = when (l) {
+        Lang.ZH -> "周" + "一二三四五六日"[isoDay - 1]
+        Lang.VI -> if (isoDay == 7) "CN" else "T${isoDay + 1}"
+        Lang.TA -> dayName(isoDay, l)
+        else -> dayName(isoDay, l).take(3)
+    }
 
     /** "Monday, 7 December" */
-    fun longDate(d: LocalDate, tamil: Boolean) =
-        dayName(d.dayOfWeek.ordinal + 1, tamil) + ", ${d.dayOfMonth} " + monthName(d.monthNumber, tamil)
+    fun longDate(d: LocalDate, l: Lang): String = when (l) {
+        Lang.ZH -> "${d.monthNumber}月${d.dayOfMonth}日 " + dayName(d.dayOfWeek.ordinal + 1, l)
+        Lang.VI -> dayName(d.dayOfWeek.ordinal + 1, l) + ", ${d.dayOfMonth} tháng ${d.monthNumber}"
+        else -> dayName(d.dayOfWeek.ordinal + 1, l) + ", ${d.dayOfMonth} " + monthName(d.monthNumber, l)
+    }
 
     /** "7 Dec 2026" */
-    fun shortDate(d: LocalDate, tamil: Boolean) =
-        "${d.dayOfMonth} " + monthName(d.monthNumber, tamil).let { if (tamil) it else it.take(3) } + " ${d.year}"
+    fun shortDate(d: LocalDate, l: Lang): String = when (l) {
+        Lang.ZH -> "${d.year}年${d.monthNumber}月${d.dayOfMonth}日"
+        Lang.VI -> "${d.dayOfMonth}/${d.monthNumber}/${d.year}"
+        Lang.TA -> "${d.dayOfMonth} " + monthName(d.monthNumber, l) + " ${d.year}"
+        else -> "${d.dayOfMonth} " + monthName(d.monthNumber, l).take(3) + " ${d.year}"
+    }
 
     /** "December 2026" */
-    fun monthYear(d: LocalDate, tamil: Boolean) = monthName(d.monthNumber, tamil) + " ${d.year}"
+    fun monthYear(d: LocalDate, l: Lang): String = when (l) {
+        Lang.ZH -> "${d.year}年${d.monthNumber}月"
+        Lang.VI -> "Tháng ${d.monthNumber}/${d.year}"
+        else -> monthName(d.monthNumber, l) + " ${d.year}"
+    }
 }
 
 /** Percent-encodes a string for use in a URL query. */

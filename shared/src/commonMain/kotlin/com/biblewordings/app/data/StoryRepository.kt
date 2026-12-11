@@ -16,11 +16,18 @@ data class Story(
     val peopleEn: String, val peopleTa: String,
     val storyEn: String, val storyTa: String,
     val lessonEn: String, val lessonTa: String,
+    /** Other languages: "title_zh", "story_vi", … */
+    val more: Map<String, String> = emptyMap(),
 ) {
-    fun title(l: Lang) = if (l == Lang.TA) titleTa else titleEn
-    fun people(l: Lang) = if (l == Lang.TA) peopleTa else peopleEn
-    fun story(l: Lang) = if (l == Lang.TA) storyTa else storyEn
-    fun lesson(l: Lang) = if (l == Lang.TA) lessonTa else lessonEn
+    private fun of(field: String, l: Lang, en: String, ta: String) = when (l) {
+        Lang.EN -> en
+        Lang.TA -> ta
+        else -> more["${field}_${l.code}"]?.takeIf { it.isNotBlank() } ?: en
+    }
+    fun title(l: Lang) = of("title", l, titleEn, titleTa)
+    fun people(l: Lang) = of("people", l, peopleEn, peopleTa)
+    fun story(l: Lang) = of("story", l, storyEn, storyTa)
+    fun lesson(l: Lang) = of("lesson", l, lessonEn, lessonTa)
     val firstChapter: Int get() = chapters.takeWhile { it.isDigit() }.toIntOrNull() ?: 1
 }
 
@@ -40,6 +47,9 @@ object StoryRepository {
                 peopleEn = o.s("people_en"), peopleTa = o.s("people_ta"),
                 storyEn = o.s("story_en"), storyTa = o.s("story_ta"),
                 lessonEn = o.s("lesson_en"), lessonTa = o.s("lesson_ta"),
+                more = listOf("title", "people", "story", "lesson").flatMap { f ->
+                    listOf("zh", "id", "vi").map { c -> "${f}_$c" to o.s("${f}_$c") }
+                }.toMap(),
             )
         }
     }

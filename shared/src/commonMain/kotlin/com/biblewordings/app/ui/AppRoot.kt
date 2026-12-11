@@ -1,5 +1,12 @@
 package com.biblewordings.app.ui
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Translate
 import kotlinx.datetime.toLocalDateTime
 import com.biblewordings.app.platform.LocalPlatform
 import com.biblewordings.app.platform.Platform
@@ -135,9 +142,7 @@ fun AppRoot(initialTab: Int) {
                 if (!fullScreen) CenterAlignedTopAppBar(
                     title = { Text(titles[tab], fontWeight = FontWeight.Bold) },
                     navigationIcon = {
-                        TextButton(onClick = { state.setLang(if (settings.lang == Lang.EN) Lang.TA else Lang.EN) }) {
-                            Text(if (settings.lang == Lang.EN) "தமிழ்" else "EN")
-                        }
+                        LanguageButton(settings.lang) { state.setLang(it) }
                     },
                     actions = {
                         IconButton(onClick = { showProfile = true }) { AvatarView(settings.avatar, settings.profile.name, 30.dp) }
@@ -231,8 +236,32 @@ private fun VerseDetail(state: AppState, s: Settings, id: Int, onBack: () -> Uni
             VerseCard(v, state.verses.topicOf(v), s.lang, s.showBoth,
                 isFavorite = v.id in s.favorites,
                 onFavorite = { state.toggleFavorite(v.id) },
-                onShare = { shareVerse(v, s.lang, s.showBoth) },
+                onShare = { shareVerse(v, s.lang, s.showBoth, s.second) },
+                second = s.second,
                 minHeight = 480.dp)
+        }
+    }
+}
+
+
+/** Top-bar language switch: shows the current language, opens a list of all five. */
+@Composable
+fun LanguageButton(current: Lang, onPick: (Lang) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { open = true }) {
+            Icon(Icons.Filled.Translate, null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(current.short)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            Lang.entries.forEach { l ->
+                DropdownMenuItem(
+                    text = { Text(l.label, fontWeight = if (l == current) FontWeight.Bold else FontWeight.Normal) },
+                    trailingIcon = { if (l == current) Icon(Icons.Filled.Check, null) },
+                    onClick = { open = false; onPick(l) },
+                )
+            }
         }
     }
 }

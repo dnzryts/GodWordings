@@ -1,5 +1,7 @@
 package com.biblewordings.app.ui
 
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.FlowRow
 import com.biblewordings.app.platform.LocalPlatform
 import com.biblewordings.app.platform.Platform
 import com.biblewordings.app.platform.Time
@@ -142,16 +144,28 @@ fun ProfileScreen(state: AppState, s: Settings, onClose: () -> Unit) {
 
             HorizontalDivider()
             SectionTitle(tr("Language", "மொழி"))
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                SegmentedButton(s.lang == Lang.EN, { state.setLang(Lang.EN) }, SegmentedButtonDefaults.itemShape(0, 2)) { Text("English") }
-                SegmentedButton(s.lang == Lang.TA, { state.setLang(Lang.TA) }, SegmentedButtonDefaults.itemShape(1, 2)) { Text("தமிழ்") }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Lang.entries.forEach { l ->
+                    FilterChip(s.lang == l, { state.setLang(l) }, { Text(l.label) })
+                }
             }
             SettingSwitch(tr("Show both languages (verses & Bible)", "இரு மொழிகளிலும் காட்டு (வசனம் & வேதம்)"), s.showBoth) { state.setShowBoth(it) }
-            Text(tr("Tamil Bible version", "தமிழ் வேதாகமப் பதிப்பு"), style = MaterialTheme.typography.labelLarge)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                listOf(com.biblewordings.app.data.Translation.TA_UV, com.biblewordings.app.data.Translation.TA_IRV).forEachIndexed { i, t ->
-                    SegmentedButton(s.tamilBible == t, { state.setTamilBible(t) }, SegmentedButtonDefaults.itemShape(i, 2)) {
-                        Text(if (i == 0) "Union (UV)" else "IRV")
+            Text(tr("Second language", "இரண்டாம் மொழி"), style = MaterialTheme.typography.labelLarge)
+            Text(tr("Shown with “show both” and on the back of the verse card.", "“இரு மொழிகளிலும்” மற்றும் வசன அட்டையின் பின்புறம் காட்டப்படும்."),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Lang.entries.filter { it != s.lang }.forEach { l ->
+                    FilterChip(s.second == l, { state.setSecondLang(l) }, { Text(l.label) })
+                }
+            }
+            val versions = com.biblewordings.app.data.Translation.forLang(s.lang)
+            if (versions.size > 1) {
+                Text(tr("Bible version", "வேதாகமப் பதிப்பு"), style = MaterialTheme.typography.labelLarge)
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    versions.forEachIndexed { i, t ->
+                        SegmentedButton(s.bible == t, { state.setBible(t) }, SegmentedButtonDefaults.itemShape(i, versions.size)) {
+                            Text(t.short)
+                        }
                     }
                 }
             }
@@ -257,4 +271,4 @@ private fun SettingSwitch(label: String, checked: Boolean, onChange: (Boolean) -
 }
 
 
-private fun tr0(s: Settings, en: String, ta: String) = if (s.lang == com.biblewordings.app.data.Lang.TA) ta else en
+private fun tr0(s: Settings, en: String, ta: String) = com.biblewordings.app.data.pick(s.lang, en, ta)

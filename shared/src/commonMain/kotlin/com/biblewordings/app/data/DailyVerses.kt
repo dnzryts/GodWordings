@@ -24,15 +24,20 @@ object DailyVerses {
 
     fun refFor(date: LocalDate = Time.today()): DailyRef = refs[(date.dayOfYear - 1) % refs.size]
 
-    /** The day's verse as a [Verse] (English KJV + chosen Tamil version). */
-    suspend fun verse(tamil: Translation, date: LocalDate = Time.today()): Verse {
+    /** The day's verse as a [Verse], in the reader's language and their second language. */
+    suspend fun verse(s: Settings, date: LocalDate = Time.today()): Verse {
         AppData.load()
         val r = refFor(date)
-        val ta = BibleRepository.passage(tamil, r).ifBlank { BibleRepository.passage(Translation.TA_UV, r) }
+        val langs = listOf(s.lang, s.second).distinct()
         return Verse(
             id = r.id, topic = r.topic,
-            refEn = BibleRepository.refLabel(r, Lang.EN), refTa = BibleRepository.refLabel(r, Lang.TA),
-            en = BibleRepository.passage(Translation.KJV, r), ta = ta,
+            refs = Lang.entries.associateWith { BibleRepository.refLabel(r, it) },
+            texts = langs.associateWith { l ->
+                var t: Translation? = s.bibleFor(l)
+                var text = ""
+                while (t != null && text.isBlank()) { text = BibleRepository.passage(t, r); t = BibleRepository.fallbackOf(t) }
+                text
+            },
         )
     }
 }

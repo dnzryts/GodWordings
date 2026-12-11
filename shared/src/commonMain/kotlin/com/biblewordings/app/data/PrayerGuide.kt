@@ -7,10 +7,10 @@ data class PrayerStep(
     val promptsEn: List<String>, val promptsTa: List<String>,
     val verseRefEn: String, val verseRefTa: String,
 ) {
-    fun title(l: Lang) = if (l == Lang.TA) titleTa else titleEn
-    fun desc(l: Lang) = if (l == Lang.TA) descTa else descEn
-    fun prompts(l: Lang) = if (l == Lang.TA) promptsTa else promptsEn
-    fun ref(l: Lang) = if (l == Lang.TA) verseRefTa else verseRefEn
+    fun title(l: Lang) = pick(l, titleEn, titleTa)
+    fun desc(l: Lang) = pick(l, descEn, descTa)
+    fun prompts(l: Lang) = promptsEn.mapIndexed { i, en -> pick(l, en, promptsTa.getOrElse(i) { en }) }
+    fun ref(l: Lang) = pick(l, verseRefEn, verseRefTa)
 }
 
 object PrayerGuide {

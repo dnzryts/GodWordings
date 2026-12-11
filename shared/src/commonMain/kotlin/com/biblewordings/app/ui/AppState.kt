@@ -48,7 +48,9 @@ class AppState(private val scope: CoroutineScope) {
     fun addPrayerTime(t: String) = scope.launch { prefs.addPrayerTime(t); resync() }
     fun removePrayerTime(t: String) = scope.launch { prefs.removePrayerTime(t); resync() }
 
-    fun setTamilBible(t: Translation) = scope.launch { prefs.setTamilBible(t); widget(); resync() }
+    fun setTamilBible(t: Translation) = setBible(t)
+    fun setBible(t: Translation) = scope.launch { prefs.setBible(t); widget(); resync() }
+    fun setSecondLang(l: Lang?) = scope.launch { prefs.setSecondLang(l); widget() }
     fun setReadPos(book: Int, chapter: Int) = scope.launch { prefs.setReadPos(book, chapter) }
     fun setReaderFont(sp: Int) = scope.launch { prefs.setReaderFont(sp) }
 

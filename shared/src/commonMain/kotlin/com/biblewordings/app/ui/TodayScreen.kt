@@ -76,7 +76,7 @@ fun TodayScreen(
         else -> tr("Good evening", "மாலை வணக்கம்")
     }
     val name = s.profile.name.ifBlank { null }
-    val date = Time.longDate(Time.today(), s.lang == Lang.TA)
+    val date = Time.longDate(Time.today(), s.lang)
     val tm = rememberTextMeasurer()
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
@@ -89,7 +89,7 @@ fun TodayScreen(
             val streak = progress.streak
             if (streak > 0) {
                 Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(50)) {
-                    Text("🔥 " + tr("$streak day" + if (streak == 1) "" else "s", "$streak நாள்"),
+                    Text("🔥 " + trf(if (streak == 1) "{0} day" else "{0} days", "{0} நாள்", streak),
                         Modifier.padding(horizontal = 12.dp, vertical = 6.dp), fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -103,23 +103,23 @@ fun TodayScreen(
         val today = Time.today()
         fun dateAt(page: Int) = Time.plusDays(today, -page)
         fun refAt(page: Int) = state.daily.refFor(dateAt(page))
-        val loaded = remember(s.tamilBible) { androidx.compose.runtime.mutableStateMapOf<Int, Verse>() }
+        val loaded = remember(s.lang, s.second, s.bible, s.bibleFor(s.second)) { androidx.compose.runtime.mutableStateMapOf<Int, Verse>() }
         suspend fun verseAt(page: Int): Verse =
-            loaded[page] ?: DailyVerses.verse(s.tamilBible, dateAt(page)).also { loaded[page] = it }
+            loaded[page] ?: DailyVerses.verse(s, dateAt(page)).also { loaded[page] = it }
         val copied = tr("Verse copied", "வசனம் நகலெடுக்கப்பட்டது")
         val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
         DailyVerseDeck(
-            days = 7, lang = s.lang, showBoth = s.showBoth, minHeight = 420.dp,
+            days = 7, lang = s.lang, second = s.second, showBoth = s.showBoth, minHeight = 420.dp,
             dayLabel = { page ->
                 when (page) {
                     0 -> tr("Today", "இன்று")
                     1 -> tr("Yesterday", "நேற்று")
-                    else -> Time.shortDate(dateAt(page), s.lang == Lang.TA)
+                    else -> Time.shortDate(dateAt(page), s.lang)
                 }
             },
             load = { page ->
                 val r = refAt(page)
-                val v by produceState<Verse?>(loaded[page], s.tamilBible, page) { value = verseAt(page) }
+                val v by produceState<Verse?>(loaded[page], loaded, page) { value = verseAt(page) }
                 v?.let {
                     DeckVerse(
                         it, state.verses.topics[r.topic] ?: state.verses.topics.values.first(),
@@ -217,7 +217,7 @@ fun TodayScreen(
                 Spacer(Modifier.height(8.dp))
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 8.dp)) {
-                        Text(plan.name(s.lang) + " · " + tr("Day $day of ${plan.days.size}", "நாள் $day / ${plan.days.size}"),
+                        Text(plan.name(s.lang) + " · " + trf("Day {0} of {1}", "நாள் {0} / {1}", day, plan.days.size),
                             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(Plans.label(state.bible, reading, s.lang), Modifier.weight(1f), fontWeight = FontWeight.Medium)

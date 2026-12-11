@@ -1,5 +1,6 @@
 package com.biblewordings.app.share
 
+import com.biblewordings.app.data.pick
 import com.biblewordings.app.data.Lang
 import com.biblewordings.app.data.Note
 import com.biblewordings.app.data.NoteType
@@ -10,25 +11,22 @@ import com.biblewordings.app.platform.PdfEntry
 /** Exports sermon notes and prayer requests as plain text or a simple A4 PDF. */
 object NotesExport {
     private fun heading(n: Note, lang: Lang) =
-        n.date + " · " + n.title.ifBlank { if (lang == Lang.TA) "(தலைப்பு இல்லை)" else "(untitled)" }
+        n.date + " · " + n.title.ifBlank { pick(lang, "(untitled)", "(தலைப்பு இல்லை)") }
 
     private fun details(n: Note, lang: Lang): String = buildString {
-        val ta = lang == Lang.TA
-        if (n.preacher.isNotBlank()) append(if (ta) "பிரசங்கியார்: " else "Preacher: ").append(n.preacher).append('\n')
-        if (n.church.isNotBlank()) append(if (ta) "சபை: " else "Church: ").append(n.church).append('\n')
-        if (n.scripture.isNotBlank()) append(if (ta) "வேத பகுதி: " else "Scripture: ").append(n.scripture).append('\n')
+        val lg = lang; val ta = lg == Lang.TA
+        if (n.preacher.isNotBlank()) append(pick(lg, "Preacher: ", "பிரசங்கியார்: ")).append(n.preacher).append('\n')
+        if (n.church.isNotBlank()) append(pick(lg, "Church: ", "சபை: ")).append(n.church).append('\n')
+        if (n.scripture.isNotBlank()) append(pick(lg, "Scripture: ", "வேத பகுதி: ")).append(n.scripture).append('\n')
         if (n.type == NoteType.PRAYER_REQUEST) append(
-            if (n.answered) (if (ta) "✓ பதில் கிடைத்தது" else "✓ Answered") else (if (ta) "ஜெபத்தில்" else "Praying")
+            if (n.answered) (pick(lg, "✓ Answered", "✓ பதில் கிடைத்தது")) else (pick(lg, "Praying", "ஜெபத்தில்"))
         ).append('\n')
         if (n.body.isNotBlank()) append('\n').append(n.body.trim()).append('\n')
     }
 
-    fun title(type: NoteType, lang: Lang) = when {
-        type == NoteType.SERMON && lang == Lang.TA -> "பிரசங்கக் குறிப்புகள்"
-        type == NoteType.SERMON -> "Sermon notes"
-        lang == Lang.TA -> "ஜெப விண்ணப்பங்கள்"
-        else -> "Prayer requests"
-    }
+    fun title(type: NoteType, lang: Lang) =
+        if (type == NoteType.SERMON) pick(lang, "Sermon notes", "பிரசங்கக் குறிப்புகள்")
+        else pick(lang, "Prayer requests", "ஜெப விண்ணப்பங்கள்")
 
     /** Writes notes.txt and returns its path. */
     fun text(notes: List<Note>, type: NoteType, lang: Lang): String {

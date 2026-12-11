@@ -78,7 +78,7 @@ fun PlansPane(state: AppState, s: Settings, onOpenPlan: (String) -> Unit, onBack
                             Button(onClick = { state.startPlan(plan.id); onOpenPlan(plan.id) }) { Text(tr("Start today", "இன்று தொடங்கு")) }
                         } else {
                             val day = st.today(plan.days.size)
-                            Text(tr("Day $day of ${plan.days.size} · ${st.done.size} done", "நாள் $day / ${plan.days.size} · ${st.done.size} முடிந்தது"),
+                            Text(trf("Day {0} of {1} · {2} done", "நாள் {0} / {1} · {2} முடிந்தது", day, plan.days.size, st.done.size),
                                 style = MaterialTheme.typography.labelLarge)
                             Spacer(Modifier.height(6.dp))
                             LinearProgressIndicator(progress = { st.done.size / plan.days.size.toFloat() }, modifier = Modifier.fillMaxWidth())
@@ -130,7 +130,7 @@ fun PlanDetailPane(state: AppState, s: Settings, planId: String, onRead: (Int, I
                 ) {
                     Checkbox(done, { if (st != null) state.setPlanDay(planId, day, it) }, enabled = st != null)
                     Column(Modifier.weight(1f)) {
-                        Text(tr("Day $day", "நாள் $day") + if (isToday) tr(" · today", " · இன்று") else "",
+                        Text(trf("Day {0}", "நாள் {0}", day) + if (isToday) tr(" · today", " · இன்று") else "",
                             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                         Text(Plans.label(state.bible, plan.days[i], s.lang),
                             fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal)
@@ -163,7 +163,7 @@ fun MarksPane(state: AppState, s: Settings, onOpen: (Int, Int, Int) -> Unit, onB
     Column(Modifier.fillMaxSize()) {
         PaneHeader(tr("Highlights & bookmarks", "குறியீடுகள் & புத்தகக்குறிகள்"), onBack)
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { FilterChip(filter == F_ALL, { filter = F_ALL }, { Text(tr("All (${marks.size})", "அனைத்தும் (${marks.size})")) }) }
+            item { FilterChip(filter == F_ALL, { filter = F_ALL }, { Text(trf("All ({0})", "அனைத்தும் ({0})", marks.size)) }) }
             item { FilterChip(filter == F_HIGHLIGHT, { filter = F_HIGHLIGHT }, { Text(tr("Highlights", "குறியீடுகள்")) }) }
             item { FilterChip(filter == F_BOOKMARK, { filter = F_BOOKMARK }, { Text(tr("Bookmarks", "புத்தகக்குறிகள்")) }) }
             item { FilterChip(filter == F_NOTE, { filter = F_NOTE }, { Text(tr("Notes", "குறிப்புகள்")) }) }

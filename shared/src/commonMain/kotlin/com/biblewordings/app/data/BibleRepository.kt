@@ -10,19 +10,31 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** Bible translations bundled in files/bible/<code>/NN.json. */
-enum class Translation(val code: String, val lang: Lang, val short: String, val nameEn: String, val nameTa: String) {
-    KJV("kjv", Lang.EN, "KJV", "King James Version", "கிங் ஜேம்ஸ் பதிப்பு"),
-    TA_UV("tauv", Lang.TA, "UV", "Tamil Union Version", "தமிழ் யூனியன் பதிப்பு (பழையது)"),
-    TA_IRV("tairv", Lang.TA, "IRV", "Indian Revised Version (Tamil)", "இந்திய திருத்திய பதிப்பு (IRV)");
+/** Bible translations bundled in files/bible/<code>/NN.json. [native] is the name in the version's own language. */
+enum class Translation(val code: String, val lang: Lang, val short: String, val nameEn: String, val native: String, val credit: String) {
+    KJV("kjv", Lang.EN, "KJV", "King James Version", "King James Version", "King James Version (public domain)"),
+    TA_UV("tauv", Lang.TA, "UV", "Tamil Union Version", "தமிழ் யூனியன் பதிப்பு (பழையது)", "தமிழ் யூனியன் பதிப்பு — © Bible Society of India"),
+    TA_IRV("tairv", Lang.TA, "IRV", "Indian Revised Version (Tamil)", "இந்திய திருத்திய பதிப்பு (IRV)", "Indian Revised Version (Tamil) — CC BY-SA 4.0, freebiblesindia.in"),
+    ZH_CUVS("cuvs", Lang.ZH, "和合本", "Chinese Union Version (Simplified)", "和合本（简体）", "和合本 Chinese Union Version (1919) — public domain"),
+    ZH_CUVT("cuvt", Lang.ZH, "和合本(繁)", "Chinese Union Version (Traditional)", "和合本（繁體）", "和合本 Chinese Union Version (1919) — public domain"),
+    ID_AYT("ayt", Lang.ID, "AYT", "Alkitab Yang Terbuka", "Alkitab Yang Terbuka (AYT)", "Alkitab Yang Terbuka (AYT) © 2011–2024 YLSA — CC BY-ND, ayt.co"),
+    VI_1934("vi1934", Lang.VI, "1934", "Vietnamese Bible (1934)", "Kinh Thánh (Bản truyền thống 1934)", "Kinh Thánh 1934 (William Cadman) — public domain");
+
+    /** Name shown to a reader using [l]. */
+    fun name(l: Lang): String = if (l == lang) native else when (this) {
+        KJV -> pick(l, nameEn, "கிங் ஜேம்ஸ் பதிப்பு")
+        else -> pick(l, nameEn, nameEn)
+    }
 
     companion object {
         fun fromCode(c: String?) = entries.firstOrNull { it.code == c }
+        fun forLang(l: Lang) = entries.filter { it.lang == l }
     }
 }
 
-data class BookInfo(val n: Int, val en: String, val ta: String, val newTestament: Boolean, val chapters: Int) {
-    fun name(l: Lang) = if (l == Lang.TA) ta else en
+data class BookInfo(val n: Int, val names: Map<Lang, String>, val newTestament: Boolean, val chapters: Int) {
+    fun name(l: Lang) = names[l] ?: names[Lang.EN] ?: n.toString()
+    val en: String get() = name(Lang.EN)
 }
 
 data class SearchHit(val book: Int, val chapter: Int, val verse: Int, val text: String)
@@ -38,7 +50,7 @@ object BibleRepository {
         val arr = AppJson.parseToJsonElement(resText("bible/books.json")).jsonArray
         books = arr.map { el ->
             val o = el.jsonObject
-            BookInfo(o["n"]!!.jsonPrimitive.int, o.s("en"), o.s("ta"), o.s("t") == "NT", o["ch"]!!.jsonPrimitive.int)
+            BookInfo(o["n"]!!.jsonPrimitive.int, o.byLang(""), o.s("t") == "NT", o["ch"]!!.jsonPrimitive.int)
         }
         pages = books.flatMap { b -> (1..b.chapters).map { b.n to it } }
         var acc = 0
@@ -63,7 +75,8 @@ object BibleRepository {
             cache[key]?.let { order.remove(key); order.add(key); return it }
         }
         val path = "bible/${t.code}/" + book.toString().padStart(2, '0') + ".json"
-        val text = resText(path)
+        // A version whose files are not bundled yet reads as empty; callers fall back to another version.
+        val text = runCatching { resText(path) }.getOrNull() ?: return emptyList()
         val res = withContext(Dispatchers.Default) {
             AppJson.parseToJsonElement(text).jsonArray.map { ch -> ch.jsonArray.map { it.jsonPrimitive.content } }
         }
@@ -74,8 +87,22 @@ object BibleRepository {
         return res
     }
 
-    suspend fun chapter(t: Translation, book: Int, chapter: Int): List<String> =
-        loadBook(t, book).getOrNull(chapter - 1) ?: emptyList()
+    /** The version to use when [t] has no text for a passage. */
+    fun fallbackOf(t: Translation): Translation? = when (t) {
+        Translation.KJV -> null
+        Translation.TA_IRV -> Translation.TA_UV
+        Translation.ZH_CUVT -> Translation.ZH_CUVS
+        else -> Translation.KJV
+    }
+
+    /** Whether the text of [t] is bundled in this build. */
+    suspend fun isAvailable(t: Translation): Boolean = loadBook(t, 43).isNotEmpty()
+
+    suspend fun chapter(t: Translation, book: Int, chapter: Int): List<String> {
+        val ch = loadBook(t, book).getOrNull(chapter - 1)
+        if (!ch.isNullOrEmpty()) return ch
+        return fallbackOf(t)?.let { chapter(it, book, chapter) } ?: emptyList()
+    }
 
     /** Verse text; a verse merged into the previous one (e.g. "5-6") falls back to that text, then to another version. */
     suspend fun verse(t: Translation, book: Int, chapter: Int, verse: Int): String {
@@ -84,7 +111,7 @@ object BibleRepository {
             val text = ch.getOrNull(v - 1)
             if (!text.isNullOrBlank()) return text
         }
-        return if (t != Translation.KJV && t.lang == Lang.TA) verse(Translation.TA_UV.takeIf { it != t } ?: Translation.KJV, book, chapter, verse) else ""
+        return fallbackOf(t)?.let { verse(it, book, chapter, verse) } ?: ""
     }
 
     /** Plain substring search, Old Testament to New. Stops after [limit] hits. */

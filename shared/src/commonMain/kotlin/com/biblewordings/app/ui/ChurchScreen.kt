@@ -1,5 +1,7 @@
 package com.biblewordings.app.ui
 
+import com.biblewordings.app.data.pick
+import com.biblewordings.app.data.fmt
 import com.biblewordings.app.platform.fixed
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
@@ -74,23 +76,22 @@ private val PRESETS = listOf(
 )
 
 fun dayNames(days: Set<Int>, lang: Lang): String {
-    val names = if (lang == Lang.TA) DAY_TA else DAY_EN
-    return DAY_ORDER.filter { it in days }.joinToString(", ") { names[it - 1] }
+    return DAY_ORDER.filter { it in days }.joinToString(", ") { Time.dayShort(it, lang) }
 }
 
 /** "Sunday · 9:00 AM" or "25 Dec · 6:00 AM", plus "today / tomorrow / in 3 days". */
 fun whenLabel(sv: ChurchService, lang: Lang): String {
-    val ta = lang == Lang.TA
+    val lg = lang; val ta = lg == Lang.TA
     val next = sv.nextAt()
     val time = label12(sv.time)
     val base = if (sv.weekly) dayNames(sv.days, lang) + " · " + time
-    else runCatching { Time.shortDate(LocalDate.parse(sv.oneDate), ta) }.getOrDefault(sv.oneDate) + " · " + time
-    if (next == null) return base + if (ta) " (முடிந்தது)" else " (past)"
+    else runCatching { Time.shortDate(LocalDate.parse(sv.oneDate), lang) }.getOrDefault(sv.oneDate) + " · " + time
+    if (next == null) return base + pick(lg, " (past)", " (முடிந்தது)")
     val days = Time.today().daysUntil(next.date)
     val rel = when (days) {
-        0 -> if (ta) "இன்று" else "today"
-        1 -> if (ta) "நாளை" else "tomorrow"
-        else -> if (ta) "$days நாட்களில்" else "in $days days"
+        0 -> pick(lg, "today", "இன்று")
+        1 -> pick(lg, "tomorrow", "நாளை")
+        else -> fmt(pick(lg, "in {0} days", "{0} நாட்களில்"), days)
     }
     return "$base ($rel)"
 }
@@ -154,7 +155,7 @@ fun ChurchScreen(state: AppState, s: Settings) {
         }
         ExtendedFloatingActionButton(
             onClick = {
-                editing = ChurchService(id = Time.nowMillis(), title = if (s.lang == Lang.TA) PRESETS[0].second else PRESETS[0].first,
+                editing = ChurchService(id = Time.nowMillis(), title = pick(s.lang, PRESETS[0].first, PRESETS[0].second),
                     days = setOf(7), church = s.profile.church)
             },
             icon = { Icon(Icons.Filled.Add, null) }, text = { Text(tr("Add service", "ஆராதனை சேர்")) },
@@ -172,12 +173,12 @@ fun ChurchScreen(state: AppState, s: Settings) {
 }
 
 fun reminderLabel(remind: Int, lang: Lang): String {
-    val ta = lang == Lang.TA
+    val lg = lang; val ta = lg == Lang.TA
     return "🔔 " + when {
-        remind < 0 -> if (ta) "நினைவூட்டல் இல்லை" else "No reminder"
-        remind == 0 -> if (ta) "தொடங்கும் நேரத்தில்" else "At start time"
-        remind < 60 -> if (ta) "$remind நிமிடம் முன்" else "$remind min before"
-        else -> if (ta) "${remind / 60} மணி நேரம் முன்" else "${remind / 60} hour${if (remind >= 120) "s" else ""} before"
+        remind < 0 -> pick(lg, "No reminder", "நினைவூட்டல் இல்லை")
+        remind == 0 -> pick(lg, "At start time", "தொடங்கும் நேரத்தில்")
+        remind < 60 -> fmt(pick(lg, "{0} min before", "{0} நிமிடம் முன்"), remind)
+        else -> fmt(pick(lg, if (remind >= 120) "{0} hours before" else "{0} hour before", "{0} மணி நேரம் முன்"), remind / 60)
     }
 }
 
@@ -185,7 +186,7 @@ fun reminderLabel(remind: Int, lang: Lang): String {
 @Composable
 private fun ServiceEditor(initial: ChurchService, s: Settings, onSave: (ChurchService) -> Unit, onCancel: () -> Unit) {
     val platform = LocalPlatform.current
-    val ta = s.lang == Lang.TA
+    val lg = s.lang; val ta = lg == Lang.TA
     var sv by remember { mutableStateOf(initial) }
     var error by remember { mutableStateOf("") }
     var locating by remember { mutableStateOf(false) }
@@ -196,7 +197,7 @@ private fun ServiceEditor(initial: ChurchService, s: Settings, onSave: (ChurchSe
         platform.requestLocation { la, lo ->
             locating = false
             if (la != null && lo != null) sv = sv.copy(lat = la, lng = lo)
-            else platform.toast(if (ta) "இருப்பிடம் கிடைக்கவில்லை. Location-ஐ இயக்கி அனுமதி தந்து மீண்டும் முயலவும்." else "Couldn't get your location. Turn on Location, allow access and try again.")
+            else platform.toast(pick(lg, "Couldn't get your location. Turn on Location, allow access and try again.", "இருப்பிடம் கிடைக்கவில்லை. Location-ஐ இயக்கி அனுமதி தந்து மீண்டும் முயலவும்."))
         }
     }
     var pickDate by remember { mutableStateOf(false) }
@@ -213,7 +214,7 @@ private fun ServiceEditor(initial: ChurchService, s: Settings, onSave: (ChurchSe
         Text(tr("Service", "ஆராதனை"), style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PRESETS.forEach { (en, tam) ->
-                val name = if (ta) tam else en
+                val name = pick(lg, en, tam)
                 FilterChip(sv.title == name, { sv = sv.copy(title = name) }, { Text(name) })
             }
         }
@@ -231,7 +232,7 @@ private fun ServiceEditor(initial: ChurchService, s: Settings, onSave: (ChurchSe
                 DAY_ORDER.forEach { d ->
                     FilterChip(d in sv.days, {
                         sv = sv.copy(days = if (d in sv.days) sv.days - d else sv.days + d)
-                    }, { Text((if (ta) DAY_TA else DAY_EN)[d - 1]) })
+                    }, { Text(Time.dayShort(d, lg)) })
                 }
             }
         } else {
@@ -279,8 +280,8 @@ private fun ServiceEditor(initial: ChurchService, s: Settings, onSave: (ChurchSe
             Spacer(Modifier.width(12.dp))
             Button(onClick = {
                 error = when {
-                    sv.title.isBlank() -> if (ta) "பெயரை உள்ளிடவும்" else "Enter a name"
-                    sv.weekly && sv.days.isEmpty() -> if (ta) "குறைந்தது ஒரு நாளைத் தேர்ந்தெடுக்கவும்" else "Pick at least one day"
+                    sv.title.isBlank() -> pick(lg, "Enter a name", "பெயரை உள்ளிடவும்")
+                    sv.weekly && sv.days.isEmpty() -> pick(lg, "Pick at least one day", "குறைந்தது ஒரு நாளைத் தேர்ந்தெடுக்கவும்")
                     else -> ""
                 }
                 if (error.isEmpty()) onSave(sv.copy(title = sv.title.trim(), church = sv.church.trim(), address = sv.address.trim(), mapUrl = sv.mapUrl.trim()))

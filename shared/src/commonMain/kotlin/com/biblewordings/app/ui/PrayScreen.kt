@@ -112,10 +112,24 @@ fun PrayScreen(state: AppState, s: Settings, onChurch: () -> Unit = {}) {
                 }
                 if (open) {
                     Spacer(Modifier.height(8.dp))
-                    Text(if (lang == Lang.TA) PrayerGuide.LORDS_PRAYER_TA else PrayerGuide.LORDS_PRAYER_EN)
+                    // English and Tamil use the familiar wording; other languages read Matthew 6:9-13 from their Bible.
+                    val bibleText by androidx.compose.runtime.produceState("", lang) {
+                        if (lang != Lang.EN && lang != Lang.TA) {
+                            val t = s.bibleFor(lang)
+                            value = (9..13).map { v -> com.biblewordings.app.data.BibleRepository.verse(t, 40, 6, v) }.joinToString("\n")
+                        }
+                    }
+                    Text(when (lang) {
+                        Lang.TA -> PrayerGuide.LORDS_PRAYER_TA
+                        Lang.EN -> PrayerGuide.LORDS_PRAYER_EN
+                        else -> bibleText
+                    })
                     Spacer(Modifier.height(6.dp))
-                    Text("— " + if (lang == Lang.TA) PrayerGuide.LORDS_PRAYER_REF_TA else PrayerGuide.LORDS_PRAYER_REF_EN,
-                        fontWeight = FontWeight.Bold)
+                    Text("— " + when (lang) {
+                        Lang.TA -> PrayerGuide.LORDS_PRAYER_REF_TA
+                        Lang.EN -> PrayerGuide.LORDS_PRAYER_REF_EN
+                        else -> com.biblewordings.app.data.BibleRepository.book(40).name(lang) + " 6:9-13"
+                    }, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -153,7 +167,7 @@ private fun GuidedPrayer(lang: Lang, pastor: String, onFinished: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 st.prompts(lang).forEach { Text("“$it”", fontWeight = FontWeight.Medium) }
                 if (step == 3 && pastor.isNotBlank()) {
-                    Text(tr("Remember to pray for $pastor.", "$pastor அவர்களுக்காக ஜெபிக்க மறவாதீர்கள்."),
+                    Text(trf("Remember to pray for {0}.", "{0} அவர்களுக்காக ஜெபிக்க மறவாதீர்கள்.", pastor),
                         color = MaterialTheme.colorScheme.primary)
                 }
                 Spacer(Modifier.height(6.dp))

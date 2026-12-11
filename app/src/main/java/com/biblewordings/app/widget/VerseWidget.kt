@@ -36,9 +36,9 @@ class VerseWidget : AppWidgetProvider() {
             val ids = manager.getAppWidgetIds(ComponentName(ctx, VerseWidget::class.java))
             if (ids.isEmpty()) return
             val s = Prefs().current()
-            val v = DailyVerses.verse(s.tamilBible)
+            val v = DailyVerses.verse(s)
             val views = RemoteViews(ctx.packageName, R.layout.widget_verse).apply {
-                setTextViewText(R.id.widget_label, if (s.lang == Lang.TA) "இன்றைய வசனம்" else "Today's verse")
+                setTextViewText(R.id.widget_label, com.biblewordings.app.data.pick(s.lang, "Today's verse", "இன்றைய வசனம்"))
                 setTextViewText(R.id.widget_text, "“" + v.text(s.lang) + "”")
                 setTextViewText(R.id.widget_ref, "— " + v.ref(s.lang))
                 val open = PendingIntent.getActivity(

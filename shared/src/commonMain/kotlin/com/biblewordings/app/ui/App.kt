@@ -1,5 +1,6 @@
 package com.biblewordings.app.ui
 
+import com.biblewordings.app.data.pick
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -49,11 +50,11 @@ fun BibleWordingsApp(platform: PlatformServices) {
                 val settings = s
                 if (settings != null && ready) {
                     if (settings.lockEnabled && !AppLock.unlocked) {
-                        val ta = settings.lang == Lang.TA
+                        val lg = settings.lang; val ta = lg == Lang.TA
                         LockScreen(settings.lang, autoPrompt = !intro) {
                             platform.authenticate(
-                                if (ta) "Bible Wordings-ஐத் திற" else "Unlock Bible Wordings",
-                                if (ta) "கைரேகை / முகம் அல்லது திரைப் பூட்டு" else "Fingerprint, face or screen lock",
+                                pick(lg, "Unlock Bible Wordings", "Bible Wordings-ஐத் திற"),
+                                pick(lg, "Fingerprint, face or screen lock", "கைரேகை / முகம் அல்லது திரைப் பூட்டு"),
                             ) { ok -> if (ok) AppLock.unlocked = true }
                         }
                     } else AppRoot(initialTab = AppNav.openTab)

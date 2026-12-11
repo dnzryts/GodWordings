@@ -1,5 +1,6 @@
 package com.biblewordings.app.ui
 
+import com.biblewordings.app.data.pick
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,7 +30,7 @@ import com.biblewordings.app.data.Lang
 /** Shown while the app lock is on; asks for fingerprint (or the phone's PIN/pattern). */
 @Composable
 fun LockScreen(lang: Lang, autoPrompt: Boolean, onUnlock: () -> Unit) {
-    val ta = lang == Lang.TA
+    val lg = lang; val ta = lg == Lang.TA
     LaunchedEffect(autoPrompt) { if (autoPrompt) onUnlock() }
     Column(
         Modifier.fillMaxSize()
@@ -41,19 +42,18 @@ fun LockScreen(lang: Lang, autoPrompt: Boolean, onUnlock: () -> Unit) {
         Text("✝", color = Color(0xFFFFD54F), fontSize = 56.sp)
         Spacer(Modifier.height(12.dp))
         Text("Bible Wordings", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Text(if (ta) "பூட்டப்பட்டுள்ளது" else "Locked", color = Color.White.copy(alpha = 0.8f))
+        Text(pick(lg, "Locked", "பூட்டப்பட்டுள்ளது"), color = Color.White.copy(alpha = 0.8f))
         Spacer(Modifier.height(40.dp))
         Button(
             onClick = onUnlock,
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD54F), contentColor = Color(0xFF0F3F60)),
         ) {
             Icon(Icons.Filled.Fingerprint, null, Modifier.size(22.dp))
-            Text("  " + if (ta) "திற" else "Unlock", fontWeight = FontWeight.Bold)
+            Text("  " + pick(lg, "Unlock", "திற"), fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(16.dp))
         Text(
-            if (ta) "கைரேகை அல்லது உங்கள் ஃபோன் PIN / பேட்டர்ன் பயன்படுத்துங்கள்"
-            else "Use your fingerprint, or your phone's PIN or pattern",
+            pick(lg, "Use your fingerprint, or your phone's PIN or pattern", "கைரேகை அல்லது உங்கள் ஃபோன் PIN / பேட்டர்ன் பயன்படுத்துங்கள்"),
             color = Color.White.copy(alpha = 0.7f), textAlign = TextAlign.Center, fontSize = 13.sp,
         )
     }

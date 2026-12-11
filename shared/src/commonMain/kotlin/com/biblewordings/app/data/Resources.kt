@@ -18,6 +18,7 @@ object AppData {
     private var loaded = false
     suspend fun load() {
         if (loaded) return
+        I18n.load()
         BibleRepository.load()
         VerseRepository.load()
         StoryRepository.load()

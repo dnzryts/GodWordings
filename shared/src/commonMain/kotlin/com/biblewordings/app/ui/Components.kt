@@ -59,8 +59,9 @@ fun VerseCard(
     onShare: () -> Unit,
     minHeight: Dp = 360.dp,
     modifier: Modifier = Modifier,
+    second: Lang = if (lang == Lang.EN) Lang.TA else Lang.EN,
 ) {
-    val other = if (lang == Lang.EN) Lang.TA else Lang.EN
+    val other = second
     Box(
         modifier
             .fillMaxWidth()
@@ -130,8 +131,8 @@ fun EmptyState(text: String) {
 
 fun shareText(text: String) = Platform.services.shareText(text)
 
-fun shareVerse(v: Verse, lang: Lang, both: Boolean) {
-    val other = if (lang == Lang.EN) Lang.TA else Lang.EN
+fun shareVerse(v: Verse, lang: Lang, both: Boolean, second: Lang = if (lang == Lang.EN) Lang.TA else Lang.EN) {
+    val other = second
     val body = buildString {
         append("“").append(v.text(lang)).append("”\n— ").append(v.ref(lang))
         if (both) append("\n\n“").append(v.text(other)).append("”\n— ").append(v.ref(other))

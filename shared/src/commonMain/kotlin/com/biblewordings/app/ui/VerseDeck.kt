@@ -82,6 +82,7 @@ data class DeckVerse(val verse: Verse, val topic: Topic, val favorite: Boolean)
 fun DailyVerseDeck(
     days: Int,
     lang: Lang,
+    second: Lang,
     showBoth: Boolean,
     minHeight: Dp,
     dayLabel: @Composable (Int) -> String,
@@ -120,7 +121,7 @@ fun DailyVerseDeck(
                     Box(Modifier.fillMaxWidth().height(minHeight), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 } else {
                     AnimatedVerseCard(
-                        item, lang, showBoth, minHeight,
+                        item, lang, second, showBoth, minHeight,
                         active = pager.settledPage == page,
                         onFavorite = { onFavorite(page) },
                         onShare = { onShare(page) },
@@ -168,6 +169,7 @@ fun DailyVerseDeck(
 fun AnimatedVerseCard(
     item: DeckVerse,
     lang: Lang,
+    second: Lang,
     showBoth: Boolean,
     minHeight: Dp,
     active: Boolean,
@@ -177,7 +179,7 @@ fun AnimatedVerseCard(
     onCopy: () -> Unit,
 ) {
     val verse = item.verse
-    val other = if (lang == Lang.EN) Lang.TA else Lang.EN
+    val other = second
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current.density
@@ -295,7 +297,7 @@ fun AnimatedVerseCard(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                if (other == Lang.TA) "தமிழில்" else "In English",
+                other.label,
                 color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelLarge,
             )
             Spacer(Modifier.height(10.dp))

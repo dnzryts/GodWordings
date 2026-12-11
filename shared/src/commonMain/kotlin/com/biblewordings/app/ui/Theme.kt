@@ -34,9 +34,17 @@ fun BibleTheme(content: @Composable () -> Unit) {
 /** Current UI language, provided at the root. */
 val LocalLang = compositionLocalOf { Lang.EN }
 
-/** Pick the English or Tamil string for the current language. */
+/** The string for the current language: English, Tamil, or the translation of the English text. */
 @Composable
-fun tr(en: String, ta: String): String = if (LocalLang.current == Lang.TA) ta else en
+fun tr(en: String, ta: String): String = com.biblewordings.app.data.pick(LocalLang.current, en, ta)
+
+/** Like [tr] for text with values: "{0} verses" with args filled in after translating. */
+@Composable
+fun trf(en: String, ta: String, vararg args: Any): String {
+    var out = tr(en, ta)
+    args.forEachIndexed { i, a -> out = out.replace("{$i}", a.toString()) }
+    return out
+}
 
 object Tabs {
     const val TODAY = 0

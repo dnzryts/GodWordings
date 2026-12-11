@@ -7,8 +7,8 @@ data class ReadingPlan(
     val descEn: String, val descTa: String,
     val days: List<List<Pair<Int, Int>>>,
 ) {
-    fun name(l: Lang) = if (l == Lang.TA) nameTa else nameEn
-    fun desc(l: Lang) = if (l == Lang.TA) descTa else descEn
+    fun name(l: Lang) = pick(l, nameEn, nameTa)
+    fun desc(l: Lang) = pick(l, descEn, descTa)
 }
 
 object Plans {

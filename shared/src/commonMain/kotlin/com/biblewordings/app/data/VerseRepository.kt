@@ -19,11 +19,11 @@ object VerseRepository {
         val t = root["topics"]!!.jsonObject
         topics = t.mapValues { (key, el) ->
             val o = el.jsonObject
-            Topic(key, o.s("en"), o.s("ta"), Scene.valueOf(o.s("scene")), o.s("thought_en"), o.s("thought_ta"))
+            Topic(key, o.byLang(""), Scene.valueOf(o.s("scene")), o.byLang("thought_"))
         }
         verses = root["verses"]!!.jsonArray.map { el ->
             val o = el.jsonObject
-            Verse(o["id"]!!.jsonPrimitive.int, o.s("topic"), o.s("ref_en"), o.s("ref_ta"), o.s("en"), o.s("ta"))
+            Verse(o["id"]!!.jsonPrimitive.int, o.s("topic"), o.byLang("ref_"), o.byLang(""))
         }
     }
 
@@ -33,3 +33,10 @@ object VerseRepository {
 }
 
 internal fun JsonObject.s(key: String): String = this[key]?.jsonPrimitive?.content ?: ""
+
+/** Reads "<prefix>en", "<prefix>ta", "<prefix>zh"… into a map, skipping missing or blank ones. */
+internal fun JsonObject.byLang(prefix: String): Map<Lang, String> =
+    Lang.entries.mapNotNull { l -> s(prefix + l.code).takeIf { it.isNotBlank() }?.let { l to it } }.toMap()
+
+/** Same for "<base>_en", "<base>_ta"… */
+internal fun JsonObject.byLangSuffix(base: String): Map<Lang, String> = byLang(base + "_")

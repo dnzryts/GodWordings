@@ -1,5 +1,7 @@
 package com.biblewordings.app.ui
 
+import com.biblewordings.app.data.pick
+import com.biblewordings.app.data.fmt
 import coil3.compose.AsyncImage
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
@@ -118,28 +120,28 @@ private const val F_NEW = "new"
 private fun Video.localDate(): LocalDate? = publishedAt?.toLocalDateTime(Time.zone)?.date
 
 fun relativeTime(v: Video, lang: Lang): String {
-    val ta = lang == Lang.TA
+    val lg = lang; val ta = lg == Lang.TA
     val at = v.publishedAt ?: return ""
     val mins = ((Time.nowMillis() - at.toEpochMilliseconds()) / 60_000).coerceAtLeast(0)
     return when {
-        mins < 60 -> if (ta) "$mins நிமி முன்" else "${mins}m ago"
-        mins < 24 * 60 -> if (ta) "${mins / 60} மணி முன்" else "${mins / 60}h ago"
-        mins < 7 * 24 * 60 -> if (ta) "${mins / (24 * 60)} நாள் முன்" else "${mins / (24 * 60)}d ago"
-        else -> v.localDate()?.let { Time.shortDate(it, ta) } ?: ""
+        mins < 60 -> fmt(pick(lg, "{0}m ago", "{0} நிமி முன்"), mins)
+        mins < 24 * 60 -> fmt(pick(lg, "{0}h ago", "{0} மணி முன்"), mins / 60)
+        mins < 7 * 24 * 60 -> fmt(pick(lg, "{0}d ago", "{0} நாள் முன்"), mins / (24 * 60))
+        else -> v.localDate()?.let { Time.shortDate(it, lang) } ?: ""
     }
 }
 
 private fun dateGroup(d: LocalDate?, lang: Lang): String {
-    val ta = lang == Lang.TA
-    if (d == null) return if (ta) "தேதி இல்லை" else "Undated"
+    val lg = lang; val ta = lg == Lang.TA
+    if (d == null) return pick(lg, "Undated", "தேதி இல்லை")
     val today = Time.today()
     val days = d.daysUntil(today)
     return when {
-        days <= 0 -> if (ta) "இன்று" else "Today"
-        days == 1 -> if (ta) "நேற்று" else "Yesterday"
-        days < 7 -> if (ta) "இந்த வாரம்" else "This week"
-        d.year == today.year && d.month == today.month -> if (ta) "இந்த மாதம்" else "Earlier this month"
-        else -> Time.monthYear(d, ta)
+        days <= 0 -> pick(lg, "Today", "இன்று")
+        days == 1 -> pick(lg, "Yesterday", "நேற்று")
+        days < 7 -> pick(lg, "This week", "இந்த வாரம்")
+        d.year == today.year && d.month == today.month -> pick(lg, "Earlier this month", "இந்த மாதம்")
+        else -> Time.monthYear(d, lang)
     }
 }
 
@@ -224,9 +226,9 @@ fun VideosScreen(state: AppState, s: Settings, onOpen: (String) -> Unit) {
             }
             item {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { FilterChip(filter == F_ALL, { filter = F_ALL }, { Text(tr("All (${videos.size})", "அனைத்தும் (${videos.size})")) }) }
+                    item { FilterChip(filter == F_ALL, { filter = F_ALL }, { Text(trf("All ({0})", "அனைத்தும் ({0})", videos.size)) }) }
                     item { FilterChip(filter == F_NEW, { filter = F_NEW }, { Text(tr("Not watched", "பார்க்காதவை")) }) }
-                    item { FilterChip(filter == F_SAVED, { filter = F_SAVED }, { Text(tr("Saved (${saved.size})", "சேமித்தவை (${saved.size})")) }) }
+                    item { FilterChip(filter == F_SAVED, { filter = F_SAVED }, { Text(trf("Saved ({0})", "சேமித்தவை ({0})", saved.size)) }) }
                     items(presentCats) { c -> FilterChip(filter == c.name, { filter = if (filter == c.name) F_ALL else c.name }, { Text(c.icon + " " + c.label(s.lang)) }) }
                 }
             }
@@ -273,7 +275,7 @@ fun VideoRow(v: Video, lang: Lang, saved: Boolean, watched: Boolean, onClick: ()
             AsyncImage(v.thumb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             if (watched) Surface(color = Color.Black.copy(alpha = 0.65f), shape = RoundedCornerShape(topStart = 8.dp),
                 modifier = Modifier.align(Alignment.BottomEnd)) {
-                Text(if (lang == Lang.TA) "✓ பார்த்தது" else "✓ Watched", color = Color.White, fontSize = 11.sp,
+                Text("✓ " + pick(lang, "Watched", "பார்த்தது"), color = Color.White, fontSize = 11.sp,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
             }
         }

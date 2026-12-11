@@ -39,7 +39,7 @@ enum class VideoCategory(val en: String, val ta: String, val icon: String) {
     SHORTS("Shorts", "குறும்படங்கள்", "⚡"),
     OTHER("Other", "மற்றவை", "▶");
 
-    fun label(l: Lang) = if (l == Lang.TA) ta else en
+    fun label(l: Lang) = com.biblewordings.app.data.pick(l, en, ta)
 }
 
 data class Video(
