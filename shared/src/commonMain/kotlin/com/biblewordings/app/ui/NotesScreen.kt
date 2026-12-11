@@ -120,7 +120,7 @@ fun NotesScreen(state: AppState, s: Settings, onEdit: (Note) -> Unit) {
                 }
             }
             if (list.isEmpty() && q.isNotEmpty()) {
-                EmptyState(tr("No notes match \"$q\".", "\"$q\" உடன் பொருந்தும் குறிப்புகள் இல்லை."))
+                EmptyState(trf("No notes match \"{0}\".", "\"{0}\" உடன் பொருந்தும் குறிப்புகள் இல்லை.", q))
             } else if (list.isEmpty()) {
                 EmptyState(
                     if (type == NoteType.SERMON)

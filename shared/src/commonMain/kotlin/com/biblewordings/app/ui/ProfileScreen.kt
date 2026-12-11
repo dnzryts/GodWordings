@@ -228,8 +228,9 @@ fun ProfileScreen(state: AppState, s: Settings, onClose: () -> Unit) {
             }
             Spacer(Modifier.height(16.dp))
             Text(
-                tr("Scripture: English — King James Version (public domain). Tamil — Union Version (© Bible Society of India) and Indian Revised Version (CC BY-SA 4.0, freebiblesindia.in). Story pictures — Gustave Doré engravings (1866, public domain).",
-                   "வேதம்: ஆங்கிலம் — கிங் ஜேம்ஸ் பதிப்பு. தமிழ் — யூனியன் பதிப்பு (© இந்திய வேதாகமச் சங்கம்), இந்திய திருத்திய பதிப்பு (CC BY-SA 4.0, freebiblesindia.in). கதைப் படங்கள் — குஸ்டாவ் டோரே (1866)."),
+                tr("Bible texts", "வேத பதிப்புகள்") + ":\n" +
+                    com.biblewordings.app.data.Translation.entries.joinToString("\n") { "• " + it.credit } + "\n" +
+                    tr("Story pictures — Gustave Doré engravings (1866, public domain).", "கதைப் படங்கள் — குஸ்டாவ் டோரே (1866)."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

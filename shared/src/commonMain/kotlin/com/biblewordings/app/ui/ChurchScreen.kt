@@ -165,7 +165,7 @@ fun ChurchScreen(state: AppState, s: Settings) {
     confirmDelete?.let { sv ->
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
-            title = { Text(tr("Delete \"${sv.title}\"?", "\"${sv.title}\" நீக்கவா?")) },
+            title = { Text(trf("Delete \"{0}\"?", "\"{0}\" நீக்கவா?", sv.title)) },
             confirmButton = { TextButton(onClick = { state.deleteService(sv.id); confirmDelete = null }) { Text(tr("Delete", "நீக்கு")) } },
             dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(tr("Cancel", "ரத்து")) } },
         )
