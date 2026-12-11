@@ -1,5 +1,6 @@
 package com.biblewordings.app.ui
 
+import com.biblewordings.app.res.nunito
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme

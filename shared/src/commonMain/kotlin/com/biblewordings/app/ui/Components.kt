@@ -1,5 +1,7 @@
 package com.biblewordings.app.ui
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.setValue
@@ -227,7 +229,7 @@ fun FloatingNavBar(items: List<Pair<androidx.compose.ui.graphics.vector.ImageVec
 @Composable
 fun Modifier.keyboardPadding(): Modifier {
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val ime = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(density)
+    val ime = WindowInsets.ime.getBottom(density)
     val windowHeight = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height
     var gap by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val pad = (ime - gap).coerceAtLeast(0)
