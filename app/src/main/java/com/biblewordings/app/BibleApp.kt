@@ -22,5 +22,7 @@ class BibleApp : Application() {
         Notifications.createChannels(this)
         appScope.launch { Scheduler.syncAll(this@BibleApp, Prefs().current()) }
         com.biblewordings.app.widget.VerseWidget.updateAsync(this)
+        // Keep checking for church news if you're signed in to the Church tab.
+        if (AppFiles.exists("community_session.json")) com.biblewordings.app.notify.CommunityWorker.schedule(this, true)
     }
 }

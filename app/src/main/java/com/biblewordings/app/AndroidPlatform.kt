@@ -230,6 +230,29 @@ class AndroidPlatform(private val app: Context) : PlatformServices {
 
     override fun exitApp() { activity?.finish() }
 
+    override fun syncCommunityChecks(enabled: Boolean) = com.biblewordings.app.notify.CommunityWorker.schedule(app, enabled)
+
+    /** Google sign-in through Android's Credential Manager; returns a Google ID token. */
+    override fun googleSignIn(webClientId: String, onResult: (String?, String?) -> Unit) {
+        val act = activity ?: return onResult(null, null)
+        val request = androidx.credentials.GetCredentialRequest.Builder()
+            .addCredentialOption(com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption.Builder(webClientId).build())
+            .build()
+        scope.launch(Dispatchers.Main) {
+            try {
+                val cred = androidx.credentials.CredentialManager.create(act).getCredential(act, request).credential
+                if (cred is androidx.credentials.CustomCredential &&
+                    cred.type == com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+                ) onResult(com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.createFrom(cred.data).idToken, null)
+                else onResult(null, "Google sign-in returned an unexpected account type")
+            } catch (_: androidx.credentials.exceptions.GetCredentialCancellationException) {
+                onResult(null, null)
+            } catch (e: androidx.credentials.exceptions.GetCredentialException) {
+                onResult(null, e.message ?: "Google sign-in failed")
+            }
+        }
+    }
+
     // ---- native UI pieces ----
     @Composable
     override fun BackHandler(enabled: Boolean, onBack: () -> Unit) = androidx.activity.compose.BackHandler(enabled, onBack)
