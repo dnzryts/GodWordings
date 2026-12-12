@@ -543,5 +543,7 @@
 "Couldn't find that channel. Check the link and your internet.": "Không tìm thấy kênh. Hãy kiểm tra liên kết và kết nối mạng.",
 "Add": "Thêm",
 "Call": "Gọi",
-"Added to your app: {0} service times, {1} YouTube channels.": "Đã thêm vào ứng dụng: {0} giờ nhóm, {1} kênh YouTube."
+"Added to your app: {0} service times, {1} YouTube channels.": "Đã thêm vào ứng dụng: {0} giờ nhóm, {1} kênh YouTube.",
+"YouTube didn't answer for: ": "YouTube không phản hồi cho: ",
+". Showing the videos saved on your phone. YouTube's feed is sometimes down for a few hours; pull down to try again later.": ". Đang hiển thị các video đã lưu trên điện thoại. Nguồn cấp của YouTube đôi khi gián đoạn vài giờ; hãy kéo xuống để thử lại sau."
 }

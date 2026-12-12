@@ -241,8 +241,9 @@ fun VideosScreen(state: AppState, s: Settings, onOpen: (String) -> Unit) {
                 }
             }
             if (errors.isNotEmpty()) item {
-                Text("⚠ " + tr("Couldn't load: ", "ஏற்ற முடியவில்லை: ") + errors.joinToString(", ") +
-                        tr(" — check your internet and pull down to retry.", " — இணையத்தைச் சரிபார்த்து கீழே இழுத்து மீண்டும் முயலவும்."),
+                Text("⚠ " + tr("YouTube didn't answer for: ", "YouTube பதிலளிக்கவில்லை: ") + errors.joinToString(", ") +
+                        tr(". Showing the videos saved on your phone. YouTube's feed is sometimes down for a few hours; pull down to try again later.",
+                            ". உங்கள் போனில் சேமித்த வீடியோக்கள் காட்டப்படுகின்றன. YouTube சில மணி நேரம் பதிலளிக்காமல் இருக்கலாம்; பின்னர் கீழே இழுத்து மீண்டும் முயலவும்."),
                     Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall)
             }

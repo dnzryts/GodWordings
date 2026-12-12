@@ -128,6 +128,29 @@ object VideoRepository {
         return r.bodyAsText()
     }
 
+    /**
+     * YouTube's feed server sometimes answers 404/5xx for a while even for healthy channels.
+     * Try the channel feed, then its "uploads" playlist feed (same videos), then once more after a pause.
+     */
+    private suspend fun fetchFeed(ch: YtChannel): Feed {
+        val urls = buildList {
+            add(ch.feedUrl)
+            if (!ch.isPlaylist && ch.key.drop(2).startsWith("UC"))
+                add("https://www.youtube.com/feeds/videos.xml?playlist_id=UU" + ch.key.drop(4))
+        }
+        var last: Throwable? = null
+        for (attempt in 0..1) {
+            for (u in urls) {
+                try { return parseFeed(get(u), ch.key) } catch (e: Throwable) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    last = e
+                }
+            }
+            if (attempt == 0) kotlinx.coroutines.delay(1500)
+        }
+        throw last ?: IllegalStateException("feed")
+    }
+
     private data class Feed(val title: String, val videos: List<Video>)
 
     private fun tag(block: String, name: String): String? =
@@ -177,7 +200,7 @@ object VideoRepository {
         val key = resolveKey(input)
         _channels.value.firstOrNull { it.key == key }?.let { return@runCatching it }
         val stub = YtChannel(key, "", input.trim())
-        val feed = parseFeed(get(stub.feedUrl), key)
+        val feed = fetchFeed(stub)
         val ch = stub.copy(title = feed.title.ifBlank { input.trim() })
         lock.withLock {
             _channels.value = _channels.value + ch
@@ -191,7 +214,7 @@ object VideoRepository {
     suspend fun lookUpChannel(input: String): Result<YtChannel> = runCatching {
         val key = resolveKey(input)
         val stub = YtChannel(key, "", input.trim())
-        val feed = parseFeed(get(stub.feedUrl), key)
+        val feed = fetchFeed(stub)
         stub.copy(title = feed.title.ifBlank { input.trim() })
     }
 
@@ -222,7 +245,7 @@ object VideoRepository {
         ensure()
         val chans = _channels.value
         val results = coroutineScope {
-            chans.map { ch -> async { ch to runCatching { parseFeed(get(ch.feedUrl), ch.key) } } }.awaitAll()
+            chans.map { ch -> async { ch to runCatching { fetchFeed(ch) } } }.awaitAll()
         }
         lock.withLock { merge(results.mapNotNull { it.second.getOrNull()?.videos }.flatten()) }
         lastRefresh = Time.nowMillis()

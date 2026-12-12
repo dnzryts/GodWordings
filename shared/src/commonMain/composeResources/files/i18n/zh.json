@@ -543,5 +543,7 @@
 "Couldn't find that channel. Check the link and your internet.": "找不到该频道。请检查链接和网络。",
 "Add": "添加",
 "Call": "拨打",
-"Added to your app: {0} service times, {1} YouTube channels.": "已添加到你的应用：{0} 个聚会时间，{1} 个 YouTube 频道。"
+"Added to your app: {0} service times, {1} YouTube channels.": "已添加到你的应用：{0} 个聚会时间，{1} 个 YouTube 频道。",
+"YouTube didn't answer for: ": "YouTube 未响应：",
+". Showing the videos saved on your phone. YouTube's feed is sometimes down for a few hours; pull down to try again later.": "。正在显示手机上保存的视频。YouTube 的订阅源有时会中断几个小时；稍后下拉重试。"
 }
