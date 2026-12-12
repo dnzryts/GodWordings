@@ -27,7 +27,7 @@ class CommunityTest {
     private val http = HttpClient()
     private val run = Clock.System.now().toEpochMilliseconds()
 
-    private fun client(): Community { val a = FireAuth(cfg, http); return Community(a, FireStore(cfg, http, a)) }
+    private fun client(): Community { val a = FireAuth(cfg, http); return Community(a, FireStore(cfg, http, a), MemoryKeyStore()) }
 
     private suspend fun user(name: String): Community = client().also {
         it.auth.signUp("$name.$run@example.com", "secret123", name.replaceFirstChar { c -> c.uppercase() })
@@ -188,6 +188,38 @@ class CommunityTest {
         val pastorAlerts = pastor.alerts(since).map { it.kind }
         assertTrue(Alert.Kind.REQUEST in pastorAlerts, "$pastorAlerts")
         assertTrue(Alert.Kind.DIRECT in pastorAlerts, "$pastorAlerts")
+
+        // End-to-end encryption.
+        val (pubA, privA) = E2ECrypto.newKeyPair(); val (pubB, privB) = E2ECrypto.newKeyPair()
+        val box = E2ECrypto.encrypt("Hello 👋 வணக்கம் 你好", mapOf("a" to pubA, "b" to pubB))
+        assertEquals("Hello 👋 வணக்கம் 你好", E2ECrypto.decrypt(box, "b", privB))
+        assertEquals(null, E2ECrypto.decrypt(box, "b", privA))
+        assertEquals(null, E2ECrypto.decrypt(box, "c", privA))
+
+        member.setE2E(true); pastor.setE2E(true)
+        member.forgetCachedMembers(); pastor.forgetCachedMembers()
+        val thread = member.threadPath(cid, member.uid)
+        assertTrue(member.e2eStatus(thread).encrypted, "${member.e2eStatus(thread)}")
+        member.sendDirect(cid, member.uid, "Secret: please pray for my family")
+        val raw = FireStore(cfg, http, pastor.auth).query(thread, "messages", orderBy = "createdAt", descending = true, limit = 1).single()
+        assertEquals("", raw.str("text"))
+        assertTrue(raw.fields["enc"] != null && "Secret" !in raw.fields.toString())
+        val pastorView = pastor.messages(thread).last()
+        assertTrue(pastorView.encrypted && pastorView.text == "Secret: please pray for my family", "$pastorView")
+        assertTrue(leader.messages(thread).last().unreadable)
+        val groupStatus = member.e2eStatus(member.groupChat(cid, g.id))
+        assertTrue(!groupStatus.encrypted && "Luke" in groupStatus.missing, "$groupStatus")
+        assertTrue(!member.send(member.groupChat(cid, g.id), "Hello all").encrypted)
+        val secretRequest = member.postRequest(cid, "Private request", pastorOnly = true)
+        assertTrue(secretRequest.encrypted && secretRequest.text == "Private request")
+        assertEquals("Private request", pastor.allRequests(cid, Role.PASTOR).first { it.id == secretRequest.id }.text)
+        pastor.reply(cid, secretRequest.id, "Praying for you")
+        val reply = member.messages(member.requestPath(cid, secretRequest.id), collection = "replies").last()
+        assertTrue(reply.encrypted && reply.text == "Praying for you", "$reply")
+        pastor.setE2E(false)
+        member.forgetCachedMembers()
+        assertTrue(!member.e2eStatus(thread).encrypted)
+        assertEquals("Secret: please pray for my family", pastor.messages(thread).first { it.encrypted }.text) // old ones stay readable
 
         // Token refresh keeps working.
         member.auth.expireNow()

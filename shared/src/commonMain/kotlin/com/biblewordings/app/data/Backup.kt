@@ -25,6 +25,10 @@ object Backup {
             put("settings", Prefs().exportAll())
             files.forEach { name -> AppFiles.read(name)?.let { runCatching { put(name, AppJson.parseToJsonElement(it)) } } }
             AvatarStore.bytes()?.let { put("avatar_jpg", JsonPrimitive(Base64.encode(it))) }
+            // Your encryption key, so encrypted church messages stay readable on a new phone.
+            com.biblewordings.app.community.CommunityHub.client?.uid?.takeIf { it.isNotEmpty() }?.let { uid ->
+                AppFiles.read("e2e_$uid.json")?.let { put("e2e_keys", buildJsonObject { put(uid, AppJson.parseToJsonElement(it)) }) }
+            }
         }
         return root.toString().encodeToByteArray()
     }
@@ -36,6 +40,7 @@ object Backup {
         (root["settings"] as? JsonArray)?.let { Prefs().importAll(it) }
         files.forEach { name -> root[name]?.let { AppFiles.write(name, it.toString()) } ?: AppFiles.delete(name) }
         root["avatar_jpg"]?.jsonPrimitive?.content?.let { AvatarStore.saveJpeg(Base64.decode(it)) } ?: AvatarStore.delete()
+        (root["e2e_keys"] as? JsonObject)?.forEach { (uid, key) -> AppFiles.write("e2e_$uid.json", key.toString()) }
         NotesRepository.reload(); MarksRepository.reload(); ProgressRepository.reload()
         ChurchRepository.reload(); VideoRepository.reload()
         return true

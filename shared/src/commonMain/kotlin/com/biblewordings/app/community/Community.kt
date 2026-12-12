@@ -33,7 +33,11 @@ data class ActivationRequest(
     val uid: String, val name: String, val email: String, val contact: String, val note: String,
     val requestedAt: Instant?,
 )
-data class Member(val uid: String, val name: String, val role: Role, val joinedAt: Instant?, val groups: List<String>)
+data class Member(
+    val uid: String, val name: String, val role: Role, val joinedAt: Instant?, val groups: List<String>,
+    /** Public encryption key ("" when this person has encryption off). */
+    val publicKey: String = "",
+)
 data class MyChurch(val church: Church, val me: Member)
 
 data class Announcement(
@@ -49,7 +53,13 @@ data class Group(
     val createdAt: Instant?,
 )
 
-data class Message(val id: String, val uid: String, val name: String, val text: String, val createdAt: Instant?)
+data class Message(
+    val id: String, val uid: String, val name: String, val text: String, val createdAt: Instant?,
+    /** Sent end-to-end encrypted. */
+    val encrypted: Boolean = false,
+    /** Encrypted, but this phone has no key that can open it. */
+    val unreadable: Boolean = false,
+)
 
 enum class RequestStatus(val code: String) {
     OPEN("open"), PRAYING("praying"), ANSWERED("answered");
@@ -60,6 +70,7 @@ data class PrayerRequest(
     val id: String, val uid: String, val name: String, val text: String,
     val pastorOnly: Boolean, val status: RequestStatus,
     val createdAt: Instant?, val lastReplyAt: Instant?, val lastReplyFrom: String,
+    val encrypted: Boolean = false, val unreadable: Boolean = false,
 )
 
 /** A member's private conversation with the pastoral team; the id is the member's uid. */
@@ -99,7 +110,7 @@ data class Alert(val churchId: String, val kind: Kind, val title: String, val te
  * members, announcements, groups (+ members, messages), requests (+ replies), threads (+ messages).
  * Who may read or write what is enforced by firestore.rules on the server.
  */
-class Community(val auth: FireAuth, private val db: FireStore) {
+class Community(val auth: FireAuth, private val db: FireStore, private val keys: KeyStore? = null) {
     val uid: String get() = auth.session?.uid ?: ""
     val signedIn: Boolean get() = auth.session != null
 
@@ -170,7 +181,96 @@ class Community(val auth: FireAuth, private val db: FireStore) {
 
     suspend fun removeMember(churchId: String, memberUid: String) = db.delete("churches/$churchId/members/$memberUid")
 
-    private fun memberFields(role: Role) = mapOf("name" to myName, "role" to role.code, "joinedAt" to now(), "groups" to emptyList<String>())
+    private fun memberFields(role: Role) = mapOf(
+        "name" to myName, "role" to role.code, "joinedAt" to now(), "groups" to emptyList<String>(),
+        "e2eKey" to (myKey?.takeIf { it.enabled }?.publicKey ?: ""),
+    )
+
+    // ---------------------------------------------------------------- end-to-end encryption
+
+    private val myKey: E2EKey? get() = if (uid.isEmpty()) null else keys?.load(uid)
+
+    /** This person has encryption switched on (on this phone). */
+    val e2eEnabled: Boolean get() = E2ECrypto.supported && myKey?.enabled == true
+    val e2eSupported: Boolean get() = E2ECrypto.supported && keys != null
+
+    /**
+     * Turns encryption on or off for this account. On: makes a key pair (or reuses the one on this
+     * phone) and shares only the public key with your churches. Off: stops others encrypting to you;
+     * the private key stays on the phone so older messages can still be read.
+     */
+    suspend fun setE2E(enabled: Boolean) {
+        val store = keys ?: return
+        if (!E2ECrypto.supported) return
+        var k = store.load(uid)
+        if (enabled && k == null) { val (pub, priv) = E2ECrypto.newKeyPair(); k = E2EKey(pub, priv, true) }
+        if (k == null) return
+        k = k.copy(enabled = enabled)
+        store.save(uid, k)
+        val pub = if (enabled) k.publicKey else ""
+        val churchIds = db.get("users/$uid")?.strings("churches") ?: emptyList()
+        churchIds.forEach { cid -> runCatching { db.merge("churches/$cid/members/$uid", mapOf("e2eKey" to pub)) } }
+        db.merge("users/$uid", mapOf("e2eKey" to pub))
+        memberCache.clear()
+    }
+
+    private val memberCache = mutableMapOf<String, Pair<Instant, List<Member>>>()
+    /** Forget cached member keys (e.g. after someone changes their encryption setting). */
+    fun forgetCachedMembers() = memberCache.clear()
+    private suspend fun membersCached(churchId: String): List<Member> {
+        memberCache[churchId]?.let { (at, list) -> if (now() - at < 1.minutes) return list }
+        return members(churchId).also { memberCache[churchId] = now() to it }
+    }
+
+    /** Who may read new messages in [parent]: group members, member + pastors, or a request's readers. */
+    private suspend fun readersOf(parent: String): Pair<String, List<String>>? {
+        val p = parent.split('/')
+        if (p.size < 4 || p[0] != "churches") return null
+        val cid = p[1]
+        val list = when (p[2]) {
+            "groups" -> groupMembers(cid, p[3]).map { it.first } + uid
+            "threads" -> listOf(p[3]) + membersCached(cid).filter { it.role == Role.PASTOR }.map { it.uid }
+            "requests" -> {
+                val d = db.get(parent) ?: return null
+                requestReaders(cid, d.str("uid"), d.bool("pastorOnly"))
+            }
+            else -> return null
+        }
+        return cid to list.distinct()
+    }
+
+    private suspend fun requestReaders(cid: String, ownerUid: String, pastorOnly: Boolean): List<String> =
+        (listOf(ownerUid) + membersCached(cid).filter { if (pastorOnly) it.role == Role.PASTOR else it.role.isLeader }.map { it.uid }).distinct()
+
+    /** Encryption for [readers] if you have it on and every reader has a key; else null (sent normally). */
+    private suspend fun seal(cid: String, readers: List<String>, text: String): Map<String, Any?>? {
+        if (!e2eEnabled) return null
+        val members = membersCached(cid).associateBy { it.uid }
+        val pubs = readers.associateWith { r -> if (r == uid) myKey?.publicKey else members[r]?.publicKey }
+        if (pubs.values.any { it.isNullOrBlank() }) return null
+        val sealed = E2ECrypto.encrypt(text, pubs.mapValues { it.value!! })
+        return mapOf("v" to 1L, "epk" to sealed.epk, "iv" to sealed.iv, "ct" to sealed.ct, "keys" to sealed.keys)
+    }
+
+    /** Opens an "enc" field; null when it can't be opened on this phone. */
+    @Suppress("UNCHECKED_CAST")
+    private fun open(enc: Map<String, Any?>): String? {
+        val k = myKey ?: return null
+        val sealed = Sealed(
+            enc["epk"] as? String ?: return null, enc["iv"] as? String ?: return null, enc["ct"] as? String ?: return null,
+            (enc["keys"] as? Map<String, Any?>)?.mapValues { it.value as? String ?: "" } ?: return null,
+        )
+        return E2ECrypto.decrypt(sealed, uid, k.privateKey)
+    }
+
+    /** For the chat header: will the next message in [parent] be encrypted, and if not, who lacks a key. */
+    suspend fun e2eStatus(parent: String): E2EStatus {
+        if (!e2eEnabled) return E2EStatus(youEnabled = false, encrypted = false, missing = emptyList())
+        val (cid, readers) = readersOf(parent) ?: return E2EStatus(true, false, emptyList())
+        val members = membersCached(cid).associateBy { it.uid }
+        val missing = readers.filter { it != uid && members[it]?.publicKey.isNullOrBlank() }.map { members[it]?.name ?: "?" }
+        return E2EStatus(true, missing.isEmpty(), missing)
+    }
 
     // ---------------------------------------------------------------- announcements
 
@@ -239,18 +339,26 @@ class Community(val auth: FireAuth, private val db: FireStore) {
         if (since == null) db.query(parent, collection, orderBy = "createdAt", descending = true, limit = 100).map(::message).reversed()
         else db.query(parent, collection, listOf(Where.Gt("createdAt", since)), orderBy = "createdAt").map(::message)
 
-    suspend fun send(parent: String, text: String, collection: String = "messages"): Message =
-        message(db.create("$parent/$collection", mapOf("uid" to uid, "name" to myName, "text" to text.trim(), "createdAt" to now())))
+    suspend fun send(parent: String, text: String, collection: String = "messages"): Message {
+        val enc = readersOf(parent)?.let { (cid, readers) -> seal(cid, readers, text.trim()) }
+        val fields = mutableMapOf<String, Any?>("uid" to uid, "name" to myName, "text" to if (enc != null) "" else text.trim(), "createdAt" to now())
+        if (enc != null) fields["enc"] = enc
+        return message(db.create("$parent/$collection", fields))
+    }
 
     suspend fun deleteMessage(path: String) = db.delete(path)
 
     // ---------------------------------------------------------------- prayer requests to the pastor
 
-    suspend fun postRequest(churchId: String, text: String, pastorOnly: Boolean): PrayerRequest =
-        request(db.create("churches/$churchId/requests", mapOf(
-            "uid" to uid, "name" to myName, "text" to text.trim(), "pastorOnly" to pastorOnly,
+    suspend fun postRequest(churchId: String, text: String, pastorOnly: Boolean): PrayerRequest {
+        val enc = seal(churchId, requestReaders(churchId, uid, pastorOnly), text.trim())
+        val fields = mutableMapOf<String, Any?>(
+            "uid" to uid, "name" to myName, "text" to if (enc != null) "" else text.trim(), "pastorOnly" to pastorOnly,
             "status" to RequestStatus.OPEN.code, "createdAt" to now(),
-        )))
+        )
+        if (enc != null) fields["enc"] = enc
+        return request(db.create("churches/$churchId/requests", fields))
+    }
 
     suspend fun myRequests(churchId: String): List<PrayerRequest> =
         db.query("churches/$churchId", "requests", listOf(Where.Eq("uid", uid))).map(::request).sortedByDescending { it.createdAt }
@@ -286,7 +394,7 @@ class Community(val auth: FireAuth, private val db: FireStore) {
     suspend fun sendDirect(churchId: String, memberUid: String, text: String, memberName: String? = null): Message {
         val path = threadPath(churchId, memberUid)
         val m = send(path, text)
-        val f = mutableMapOf<String, Any?>("lastText" to text.trim().take(120), "lastAt" to m.createdAt, "lastFrom" to uid)
+        val f = mutableMapOf<String, Any?>("lastText" to if (m.encrypted) "🔒" else text.trim().take(120), "lastAt" to m.createdAt, "lastFrom" to uid)
         if (memberUid == uid) f["memberName"] = myName else if (memberName != null) f["memberName"] = memberName
         db.merge(path, f)
         return m
@@ -477,13 +585,25 @@ class Community(val auth: FireAuth, private val db: FireStore) {
     private fun activation(d: Doc) = ActivationRequest(
         d.id, d.str("churchName"), d.str("city"), d.str("uid"), d.str("name"), d.str("email"), d.str("contact"), d.str("note"), d.time("requestedAt"),
     )
-    private fun member(d: Doc) = Member(d.id, d.str("name"), Role.of(d.str("role")), d.time("joinedAt"), d.strings("groups"))
+    private fun member(d: Doc) = Member(d.id, d.str("name"), Role.of(d.str("role")), d.time("joinedAt"), d.strings("groups"), d.str("e2eKey"))
     private fun announcement(d: Doc) = Announcement(d.id, d.str("title"), d.str("body"), d.str("uid"), d.str("name"), d.time("createdAt"), d.bool("pinned"))
     private fun group(d: Doc) = Group(d.id, d.str("name"), d.str("description"), d.str("leaderUid"), d.str("leaderName"),
         d.ints("days"), d.str("time"), d.str("place"), d.time("createdAt"))
-    private fun message(d: Doc) = Message(d.id, d.str("uid"), d.str("name"), d.str("text"), d.time("createdAt"))
-    private fun request(d: Doc) = PrayerRequest(d.id, d.str("uid"), d.str("name"), d.str("text"), d.bool("pastorOnly"),
-        RequestStatus.of(d.str("status")), d.time("createdAt"), d.time("lastReplyAt"), d.str("lastReplyFrom"))
+    @Suppress("UNCHECKED_CAST")
+    private fun message(d: Doc): Message {
+        val enc = d.fields["enc"] as? Map<String, Any?>
+        val opened = enc?.let(::open)
+        return Message(d.id, d.str("uid"), d.str("name"), if (enc == null) d.str("text") else opened ?: "", d.time("createdAt"),
+            encrypted = enc != null, unreadable = enc != null && opened == null)
+    }
+    @Suppress("UNCHECKED_CAST")
+    private fun request(d: Doc): PrayerRequest {
+        val enc = d.fields["enc"] as? Map<String, Any?>
+        val opened = enc?.let(::open)
+        return PrayerRequest(d.id, d.str("uid"), d.str("name"), if (enc == null) d.str("text") else opened ?: "", d.bool("pastorOnly"),
+            RequestStatus.of(d.str("status")), d.time("createdAt"), d.time("lastReplyAt"), d.str("lastReplyFrom"),
+            encrypted = enc != null, unreadable = enc != null && opened == null)
+    }
     private fun meeting(d: Doc) = Meeting(
         d.id, d.str("title"), d.str("description"), d.time("startsAt"), d.long("durationMin").toInt().takeIf { it > 0 } ?: 60,
         d.str("link"), d.bool("inApp"), d.bool("video"), d.str("groupId"), d.str("channel"), d.str("createdBy"), d.str("createdByName"), d.time("createdAt"),

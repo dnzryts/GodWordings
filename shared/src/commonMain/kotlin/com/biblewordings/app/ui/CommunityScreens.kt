@@ -975,9 +975,20 @@ private fun ChatView(
         loaded = true
     }
     LaunchedEffect(parent) { while (true) { pull(); delay(4_000) } }
+    var e2e by remember(parent) { mutableStateOf<com.biblewordings.app.community.E2EStatus?>(null) }
+    LaunchedEffect(parent, messages.size) { e2e = runCatching { c.e2eStatus(parent) }.getOrNull() }
     LaunchedEffect(messages.size) { if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1 + if (header != null) 1 else 0) }
 
     Column(Modifier.fillMaxSize().keyboardPadding()) {
+        e2e?.let { st ->
+            if (st.encrypted) Text("🔒 " + tr("End-to-end encrypted", "முழுமையாக மறையாக்கப்பட்டது"),
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            else if (st.youEnabled && st.missing.isNotEmpty()) Text(
+                fmt(tr("Not encrypted: {0} hasn't turned on encryption", "மறையாக்கம் இல்லை: {0} இன்னும் இயக்கவில்லை"), st.missing.take(3).joinToString(", ")),
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp, start = 12.dp, end = 12.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (header != null) item { header() }
             if (!loaded) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
@@ -1016,8 +1027,10 @@ private fun Bubble(m: Message, mine: Boolean, s: Settings) {
             modifier = Modifier.widthIn(max = 300.dp),
         ) {
             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                Text(m.text)
-                Text(m.createdAt?.toLocalDateTime(Time.zone)?.let { Time.label12(Time.hm(it.hour, it.minute)) } ?: "",
+                if (m.unreadable) Text("🔒 " + tr("Encrypted message — can't be read on this phone", "மறையாக்கப்பட்ட செய்தி — இந்த ஃபோனில் படிக்க முடியாது"),
+                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else Text(m.text)
+                Text((if (m.encrypted) "🔒 " else "") + (m.createdAt?.toLocalDateTime(Time.zone)?.let { Time.label12(Time.hm(it.hour, it.minute)) } ?: ""),
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.End))
             }
         }
@@ -1115,7 +1128,8 @@ private fun RequestCard(r: PrayerRequest, s: Settings, showName: Boolean, onOpen
                 ) { Text(statusLabel(r.status), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)) }
             }
             Spacer(Modifier.height(6.dp))
-            Text(r.text, maxLines = 4, overflow = TextOverflow.Ellipsis)
+            Text(if (r.unreadable) "🔒 " + tr("Encrypted prayer request", "மறையாக்கப்பட்ட ஜெப விண்ணப்பம்") else (if (r.encrypted) "🔒 " else "") + r.text,
+                maxLines = 4, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(6.dp))
             Text(ago(r.createdAt, s.lang) + if (r.lastReplyAt != null) " · " + tr("replied", "பதில் உள்ளது") else "",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1169,7 +1183,8 @@ private fun RequestOverlay(c: Community, mc: MyChurch, r: PrayerRequest, s: Sett
                             Icon(Icons.Filled.Lock, null, Modifier.size(14.dp)); Spacer(Modifier.size(4.dp))
                             Text(tr("Pastor only", "போதகர் மட்டும்"), style = MaterialTheme.typography.labelSmall)
                         }
-                        Text(r.text, style = MaterialTheme.typography.bodyLarge)
+                        Text(if (r.unreadable) "🔒 " + tr("Encrypted prayer request — can't be read on this phone", "மறையாக்கப்பட்ட ஜெப விண்ணப்பம் — இந்த ஃபோனில் படிக்க முடியாது") else r.text,
+                            style = MaterialTheme.typography.bodyLarge)
                         Spacer(Modifier.height(8.dp))
                         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                             RequestStatus.entries.forEachIndexed { i, st ->
@@ -1251,7 +1266,8 @@ private fun LeaderInbox(c: Community, mc: MyChurch, s: Settings) {
                         Spacer(Modifier.size(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(t.memberName, fontWeight = if (unread) FontWeight.Bold else FontWeight.Medium)
-                            Text(t.lastText, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                            Text(if (t.lastText == "🔒") "🔒 " + tr("Encrypted message", "மறையாக்கப்பட்ட செய்தி") else t.lastText,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                         }
                         Text(ago(t.lastAt, s.lang), style = MaterialTheme.typography.labelSmall)
                     }

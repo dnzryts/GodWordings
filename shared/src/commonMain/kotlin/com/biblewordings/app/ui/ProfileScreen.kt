@@ -1,5 +1,6 @@
 package com.biblewordings.app.ui
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.layout.FlowRow
 import com.biblewordings.app.platform.LocalPlatform
@@ -207,6 +208,7 @@ fun ProfileScreen(state: AppState, s: Settings, onClose: () -> Unit) {
             Text(tr("Asks for your fingerprint (or phone PIN/pattern) when the app opens and after a minute away.",
                     "செயலியைத் திறக்கும்போதும், ஒரு நிமிடம் கழித்துத் திரும்பும்போதும் கைரேகை (அல்லது PIN/பேட்டர்ன்) கேட்கும்."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            EncryptionSetting()
 
             HorizontalDivider()
             SectionTitle(tr("Backup & restore", "காப்புப் பிரதி & மீட்டமைப்பு"))
@@ -273,3 +275,43 @@ private fun SettingSwitch(label: String, checked: Boolean, onChange: (Boolean) -
 
 
 private fun tr0(s: Settings, en: String, ta: String) = com.biblewordings.app.data.pick(s.lang, en, ta)
+
+
+/** Profile switch for end-to-end encryption of church chats and prayer requests. */
+@Composable
+private fun EncryptionSetting() {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var client by remember { mutableStateOf<com.biblewordings.app.community.Community?>(null) }
+    LaunchedEffect(Unit) { client = com.biblewordings.app.community.CommunityHub.init() }
+    val signedIn by com.biblewordings.app.community.CommunityHub.signedIn.collectAsState()
+    val c = client
+    var on by remember(c, signedIn) { mutableStateOf(c?.e2eEnabled == true) }
+    var busy by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val usable = c != null && signedIn && c.e2eSupported
+    Spacer(Modifier.height(8.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(tr("End-to-end encryption", "முழு மறையாக்கம் (End-to-end)"), Modifier.weight(1f))
+        Switch(on, { want ->
+            val cl = c ?: return@Switch
+            busy = true
+            scope.launch {
+                runCatching { cl.setE2E(want) }.onSuccess { on = want; failed = false }.onFailure { failed = true }
+                busy = false
+            }
+        }, enabled = usable && !busy)
+    }
+    Text(
+        when {
+            c == null || !signedIn -> tr("Sign in on the Church tab to use encryption.", "மறையாக்கத்தைப் பயன்படுத்த சபை தாவலில் உள்நுழையவும்.")
+            !c.e2eSupported -> tr("Not available on this device yet.", "இந்தச் சாதனத்தில் இன்னும் கிடைக்கவில்லை.")
+            else -> tr(
+                "Your church chats, prayer requests and pastor messages are locked so only the people in the conversation can read them, not even the server. A message is encrypted when everyone in that conversation has this on. Your key stays on this phone; make a backup to keep it when you change phones.",
+                "உங்கள் சபை அரட்டைகள், ஜெப விண்ணப்பங்கள், போதகர் செய்திகள் உரையாடலில் உள்ளவர்கள் மட்டுமே படிக்கும்படி பூட்டப்படும் — சேவையகம் கூட படிக்க முடியாது. உரையாடலில் அனைவரும் இதை இயக்கியிருந்தால் மட்டுமே செய்தி மறையாக்கப்படும். உங்கள் சாவி இந்த ஃபோனில் மட்டுமே இருக்கும்; ஃபோன் மாற்றும்போது காப்புப் பிரதி எடுக்கவும்.",
+            )
+        },
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (failed) Text(tr("Couldn't connect. Check your internet and try again.", "இணைக்க முடியவில்லை. இணையத்தைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்."),
+        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+}

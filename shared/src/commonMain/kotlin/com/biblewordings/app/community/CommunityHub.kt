@@ -20,6 +20,14 @@ private object FileSessionStore : SessionStore {
     }
 }
 
+/** Encryption keys in the app's private files, one per account (e2e_<uid>.json). */
+private object FileKeyStore : KeyStore {
+    override fun load(uid: String): E2EKey? = runCatching {
+        AppFiles.read("e2e_$uid.json")?.let { FireJson.decodeFromString(E2EKey.serializer(), it) }
+    }.getOrNull()
+    override fun save(uid: String, key: E2EKey) = AppFiles.write("e2e_$uid.json", FireJson.encodeToString(E2EKey.serializer(), key))
+}
+
 @Serializable
 private data class HubState(val currentChurch: String = "", val lastAlertCheck: String = "")
 
@@ -53,7 +61,7 @@ object CommunityHub {
             ?.takeIf { it.apiKey.isNotBlank() && it.projectId.isNotBlank() } ?: return null
         config = cfg
         val auth = FireAuth(cfg, http, FileSessionStore)
-        client = Community(auth, FireStore(cfg, http, auth))
+        client = Community(auth, FireStore(cfg, http, auth), FileKeyStore)
         state = runCatching { AppFiles.read(STATE_FILE)?.let { FireJson.decodeFromString(HubState.serializer(), it) } }.getOrNull() ?: HubState()
         _signedIn.value = auth.session != null
         return client
