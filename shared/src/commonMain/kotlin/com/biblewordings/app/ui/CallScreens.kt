@@ -282,12 +282,12 @@ internal fun MeetingsSection(c: Community, mc: MyChurch, s: Settings, reloadKey:
                 Icon(Icons.Filled.CalendarMonth, null, Modifier.size(18.dp)); Spacer(Modifier.size(4.dp)); Text(tr("Schedule", "திட்டமிடு"))
             }
         }
-        if (mc.me.role.isLeader && callsEnabled) OutlinedButton(onClick = { startNow = true }, modifier = Modifier.fillMaxWidth()) {
+        if (mc.me.role.isLeader && callsEnabled && mc.church.isPremium) OutlinedButton(onClick = { startNow = true }, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Filled.Call, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text(tr("Start a prayer call now", "இப்போது ஜெப அழைப்பைத் தொடங்கு"))
         }
         error?.let { ErrorLine(it) }
         meetings.forEach { m ->
-            MeetingCard(m, groups.firstOrNull { it.id == m.groupId }?.name, s.lang,
+            MeetingCard(m, groups.firstOrNull { it.id == m.groupId }?.name, s.lang, inAppReady = callsEnabled && mc.church.isPremium,
                 canEdit = mc.me.role.isLeader || m.createdBy == c.uid,
                 onJoin = {
                     if (!m.inApp) platform.openUrl(m.link)
@@ -305,6 +305,7 @@ internal fun MeetingsSection(c: Community, mc: MyChurch, s: Settings, reloadKey:
     }
 
     if (creating || editing != null) MeetingDialog(editing, groups.filter { mc.me.role.isLeader || it.leaderUid == c.uid }, allowChurchWide = mc.me.role.isLeader,
+        allowInApp = callsEnabled && mc.church.isPremium,
         onDismiss = { creating = false; editing = null }) { title, desc, start, dur, link, inApp, video, groupId ->
         scope.launch {
             runCatching { c.saveMeeting(mc.church.id, editing?.id, title, desc, start, dur, link, inApp, video, groupId) }.onFailure { error = failed }
@@ -334,7 +335,7 @@ private fun ErrorLine(text: String) = Text(text, color = MaterialTheme.colorSche
 
 @Composable
 private fun MeetingCard(
-    m: Meeting, groupName: String?, lang: Lang, canEdit: Boolean,
+    m: Meeting, groupName: String?, lang: Lang, inAppReady: Boolean, canEdit: Boolean,
     onJoin: () -> Unit, onCalendar: () -> Unit, onShare: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
@@ -376,7 +377,7 @@ private fun MeetingCard(
             if (m.description.isNotBlank()) { Spacer(Modifier.height(6.dp)); Text(m.description, style = MaterialTheme.typography.bodyMedium) }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onJoin, enabled = open && (!m.inApp || callsEnabled)) {
+                Button(onClick = onJoin, enabled = open && (!m.inApp || inAppReady)) {
                     Text(if (open) pick(lang, "Join", "சேர்") else pick(lang, "Opens 15 min before", "15 நிமிடம் முன் திறக்கும்"))
                 }
                 OutlinedButton(onClick = onCalendar) {
@@ -389,7 +390,7 @@ private fun MeetingCard(
 
 @Composable
 private fun MeetingDialog(
-    initial: Meeting?, groups: List<Group>, allowChurchWide: Boolean,
+    initial: Meeting?, groups: List<Group>, allowChurchWide: Boolean, allowInApp: Boolean,
     onDismiss: () -> Unit,
     onSave: (title: String, desc: String, start: Instant, durationMin: Int, link: String, inApp: Boolean, video: Boolean, groupId: String) -> Unit,
 ) {
@@ -400,7 +401,7 @@ private fun MeetingDialog(
     var date by remember { mutableStateOf(startInit?.date ?: Time.today()) }
     var time by remember { mutableStateOf(startInit?.let { Time.hm(it.hour, it.minute) } ?: "19:30") }
     var duration by remember { mutableIntStateOf(initial?.durationMin ?: 60) }
-    var inApp by remember { mutableStateOf(initial?.inApp ?: callsEnabled) }
+    var inApp by remember { mutableStateOf(initial?.inApp ?: allowInApp) }
     var video by remember { mutableStateOf(initial?.video ?: true) }
     var link by remember { mutableStateOf(initial?.link ?: "") }
     var groupId by remember { mutableStateOf(initial?.groupId ?: if (allowChurchWide) "" else groups.firstOrNull()?.id ?: "") }
@@ -423,7 +424,7 @@ private fun MeetingDialog(
                     listOf(30, 45, 60, 90, 120).forEach { d -> FilterChip(duration == d, { duration = d }, { Text(fmt(tr("{0} min", "{0} நிமி"), d)) }) }
                 }
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    SegmentedButton(inApp, { inApp = true }, SegmentedButtonDefaults.itemShape(0, 2), enabled = callsEnabled) { Text(tr("In the app", "செயலியில்")) }
+                    SegmentedButton(inApp, { inApp = true }, SegmentedButtonDefaults.itemShape(0, 2), enabled = allowInApp) { Text(tr("In the app", "செயலியில்")) }
                     SegmentedButton(!inApp, { inApp = false }, SegmentedButtonDefaults.itemShape(1, 2)) { Text(tr("Link", "இணைப்பு")) }
                 }
                 if (inApp) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

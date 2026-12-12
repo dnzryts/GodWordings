@@ -207,7 +207,7 @@ private fun EmptyNote(text: String) {
 
 /** A full-screen page on top of the Church tab with its own back arrow. */
 @Composable
-private fun Overlay(title: String, subtitle: String? = null, onBack: () -> Unit, actions: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
+internal fun Overlay(title: String, subtitle: String? = null, onBack: () -> Unit, actions: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
     PlatformBackHandler(true, onBack)
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
@@ -463,9 +463,14 @@ private fun ChurchEditDialog(initial: com.biblewordings.app.community.Church?, o
 
 @Composable
 private fun ChurchHeader(c: Community, mc: MyChurch, all: List<MyChurch>, s: Settings) {
+    val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf(false) }
     var addMore by remember { mutableStateOf(false) }
+    var showId by remember { mutableStateOf(false) }
+    var admin by remember { mutableStateOf(false) }
+    var isAdmin by remember { mutableStateOf(false) }
+    LaunchedEffect(c.uid) { isAdmin = c.isAdmin() }
     Row(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -487,12 +492,16 @@ private fun ChurchHeader(c: Community, mc: MyChurch, all: List<MyChurch>, s: Set
                 }
                 HorizontalDivider()
                 DropdownMenuItem(text = { Text(tr("Join or start another church", "மற்றொரு திருச்சபையில் சேர் / தொடங்கு")) }, onClick = { addMore = true; menu = false })
+                DropdownMenuItem(text = { Text(tr("My account ID", "என் கணக்கு ID")) }, onClick = { showId = true; menu = false })
+                if (isAdmin) DropdownMenuItem(text = { Text(tr("Church Plus activations", "சபை பிளஸ் செயல்படுத்தல்")) }, onClick = { admin = true; menu = false })
                 DropdownMenuItem(text = { Text(tr("Sign out", "வெளியேறு")) }, onClick = { CommunityHub.signOut(); menu = false })
             }
         }
         IconButton(onClick = { settings = true }) { Icon(Icons.Filled.People, tr("Members", "உறுப்பினர்கள்")) }
     }
     if (settings) MembersOverlay(c, mc, s) { settings = false }
+    if (showId) AccountIdDialog(c) { showId = false }
+    if (admin) AdminScreen(c) { admin = false; scope.launch { runCatching { CommunityHub.refresh() } } }
     if (addMore) Overlay(tr("Add a church", "திருச்சபையைச் சேர்"), onBack = { addMore = false }) {
         val before = all.size
         val now by CommunityHub.churches.collectAsState()
@@ -543,6 +552,7 @@ private fun MembersOverlay(c: Community, mc: MyChurch, s: Settings, onClose: () 
                     }
                 }
             }
+            if (mc.me.role.isLeader) item { PlanStatus(mc.church) }
             item { ErrorText(errorCause?.let { friendly(it) }) }
             val list = members
             if (list == null) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
@@ -864,7 +874,7 @@ private fun GroupOverlay(
     LaunchedEffect(g.id, isIn) { runCatching { c.groupMembers(mc.church.id, g.id) }.onSuccess { members = it } }
 
     Overlay(g.name, scheduleText(g, s.lang), onBack = onBack, actions = {
-        if (isIn || mc.me.role.isLeader) CallActions { video ->
+        if ((isIn || mc.me.role.isLeader) && mc.church.isPremium) CallActions { video ->
             scope.launch { runCatching { startCall(c, mc.church.id, g.name, video, groupId = g.id) }.onFailure { errorCause = it } }
         }
         if (canEdit) {
@@ -898,7 +908,9 @@ private fun GroupOverlay(
             }
             HorizontalDivider()
             if (isIn || mc.me.role.isLeader) LiveCallFor(c, mc) { it.groupId == g.id }
-            if (isIn || mc.me.role.isLeader) {
+            if ((isIn || mc.me.role.isLeader) && !mc.church.isPremium) {
+                PaidFeatureCard(c, mc)
+            } else if (isIn || mc.me.role.isLeader) {
                 ChatView(c, s, parent = c.groupChat(mc.church.id, g.id), emptyText = tr("Say hello to your group 👋", "உங்கள் குழுவுக்கு வணக்கம் சொல்லுங்கள் 👋"))
             } else Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Text(tr("Join this group to see its chat and get updates.", "இந்தக் குழுவின் அரட்டையைப் பார்க்கவும் புதுப்பிப்புகளைப் பெறவும் சேருங்கள்."))
@@ -1010,7 +1022,8 @@ private fun Bubble(m: Message, mine: Boolean, s: Settings) {
 
 @Composable
 private fun PastorPage(c: Community, mc: MyChurch, s: Settings) {
-    if (mc.me.role.isLeader) LeaderInbox(c, mc, s) else MemberPastorPage(c, mc, s)
+    if (!mc.church.isPremium) PaidFeatureCard(c, mc, Modifier.fillMaxSize())
+    else if (mc.me.role.isLeader) LeaderInbox(c, mc, s) else MemberPastorPage(c, mc, s)
 }
 
 @Composable
