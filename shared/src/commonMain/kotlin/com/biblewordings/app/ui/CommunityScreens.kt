@@ -261,9 +261,14 @@ private fun CommunityGate(s: Settings, content: @Composable (Community, MyChurch
         }
         churches == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         churches!!.isEmpty() || current == null -> JoinOrCreatePage(c, s)
-        else -> Column(Modifier.fillMaxSize()) {
-            ChurchHeader(c, current!!, churches!!, s)
-            Box(Modifier.weight(1f)) { content(c, current!!) }
+        else -> Box(Modifier.fillMaxSize()) {
+            var adminOpen by remember { mutableStateOf(false) }
+            Column(Modifier.fillMaxSize()) {
+                AdminRequestsBanner(c) { adminOpen = true }
+                ChurchHeader(c, current!!, churches!!, s)
+                Box(Modifier.weight(1f)) { content(c, current!!) }
+            }
+            if (adminOpen) AdminScreen(c) { adminOpen = false }
         }
     }
 }
@@ -497,7 +502,7 @@ private fun ChurchHeader(c: Community, mc: MyChurch, all: List<MyChurch>, s: Set
                 DropdownMenuItem(text = { Text(tr("Sign out", "வெளியேறு")) }, onClick = { CommunityHub.signOut(); menu = false })
             }
         }
-        IconButton(onClick = { settings = true }) { Icon(Icons.Filled.People, tr("Members", "உறுப்பினர்கள்")) }
+        IconButton(onClick = { settings = !settings }) { Icon(Icons.Filled.People, tr("Members", "உறுப்பினர்கள்")) }
     }
     if (settings) MembersOverlay(c, mc, s) { settings = false }
     if (showId) AccountIdDialog(c) { showId = false }
@@ -637,6 +642,7 @@ private fun NewsPage(c: Community, mc: MyChurch, s: Settings) {
     }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item { TrialReminder(c, mc) }
             item { MeetingsSection(c, mc, s, reload) }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {

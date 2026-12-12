@@ -27,8 +27,28 @@ service cloud.firestore {
 
     // The app owner (you) is an admin: add a document admins/{your account id} in the console.
     function isAdmin() { return signedIn() && exists(/databases/$(db)/documents/admins/$(me())); }
-    // Paid features (group chat, prayer requests, chat with the pastor, calls) need an active plan.
-    function premium(cid) { return churchDoc(cid).data.get('premiumUntil', timestamp.value(0)) > request.time; }
+    // Paid features (group chat, prayer requests, chat with the pastor, calls) need an active plan or trial.
+    function premium(cid) {
+      let c = churchDoc(cid).data;
+      return c.get('premiumUntil', timestamp.value(0)) > request.time || c.get('trialUntil', timestamp.value(0)) > request.time;
+    }
+    // Free-trial length set by the app owner in config/app (default 14 days).
+    function trialDays() {
+      let p = /databases/$(db)/documents/config/app;
+      return exists(p) ? get(p).data.get('trialDays', 14) : 14;
+    }
+    // A pastor may start the trial once, for at most the allowed number of days.
+    function trialOk() {
+      return unchangedOpt('trialUntil') || (
+        resource.data.get('trialUntil', null) == null &&
+        request.resource.data.trialUntil is timestamp &&
+        request.resource.data.trialUntil <= request.time + duration.value(trialDays(), 'd'));
+    }
+
+    match /config/{doc} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
 
     match /admins/{uid} {
       allow read: if signedIn() && me() == uid;
@@ -50,9 +70,10 @@ service cloud.firestore {
     match /churches/{cid} {
       // Church name, city and join code (needed to find a church by its code).
       allow read: if signedIn();
-      allow create: if signedIn() && request.resource.data.ownerUid == me() && shortText('name', 100);
+      allow create: if signedIn() && request.resource.data.ownerUid == me() && shortText('name', 100) &&
+        request.resource.data.get('premiumUntil', null) == null && request.resource.data.get('trialUntil', null) == null;
       // Pastors edit name/city; only the app owner changes the paid plan.
-      allow update: if (isPastor(cid) && unchanged('ownerUid') && unchanged('code') && unchangedOpt('premiumUntil') && unchangedOpt('plan'))
+      allow update: if (isPastor(cid) && unchanged('ownerUid') && unchanged('code') && unchangedOpt('premiumUntil') && unchangedOpt('plan') && trialOk())
         || isAdmin();
       allow delete: if signedIn() && resource.data.ownerUid == me();
 

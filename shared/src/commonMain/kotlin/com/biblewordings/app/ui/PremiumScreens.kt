@@ -78,12 +78,15 @@ private fun Feature(icon: ImageVector, text: String) {
 internal fun PaidFeatureCard(c: Community, mc: MyChurch, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     var request by remember(mc.church.id) { mutableStateOf<ActivationRequest?>(null) }
+    var trialDays by remember { mutableIntStateOf(14) }
+    var startingTrial by remember { mutableStateOf(false) }
     var loaded by remember(mc.church.id) { mutableStateOf(false) }
     var asking by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val isPastor = mc.me.role == Role.PASTOR
     LaunchedEffect(mc.church.id) {
         if (isPastor) request = c.activationRequest(mc.church.id)
+        trialDays = runCatching { c.trialDays() }.getOrDefault(14)
         loaded = true
     }
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp)) {
@@ -108,6 +111,24 @@ internal fun PaidFeatureCard(c: Community, mc: MyChurch, modifier: Modifier = Mo
                         fontWeight = FontWeight.Medium,
                     )
                     !loaded -> CircularProgressIndicator(Modifier.size(24.dp))
+                    !mc.church.trialUsed && request == null -> {
+                        Button(
+                            onClick = {
+                                startingTrial = true
+                                scope.launch {
+                                    runCatching { c.startTrial(mc.church.id) }.onSuccess { failed = false; CommunityHub.refresh() }.onFailure { failed = true }
+                                    startingTrial = false
+                                }
+                            },
+                            enabled = !startingTrial, modifier = Modifier.fillMaxWidth(),
+                        ) { Text(fmt(tr("Start {0}-day free trial", "{0} நாள் இலவச சோதனையைத் தொடங்கு"), trialDays)) }
+                        Text(
+                            tr("Try everything free. When the trial ends, these features stop until Church Plus is activated.",
+                                "எல்லாவற்றையும் இலவசமாகப் பயன்படுத்துங்கள். சோதனை முடிந்ததும், சபை பிளஸ் இயக்கப்படும் வரை இந்த வசதிகள் நிற்கும்."),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        TextButton(onClick = { asking = true }) { Text(tr("Or request activation now", "அல்லது இப்போதே செயல்படுத்தக் கோருங்கள்")) }
+                    }
                     request != null -> {
                         Text(tr("Activation requested ✓", "செயல்படுத்தக் கோரப்பட்டது ✓"), fontWeight = FontWeight.Bold)
                         Text(
@@ -117,8 +138,11 @@ internal fun PaidFeatureCard(c: Community, mc: MyChurch, modifier: Modifier = Mo
                         )
                         TextButton(onClick = { asking = true }) { Text(tr("Update my contact details", "என் தொடர்பு விவரங்களைப் புதுப்பி")) }
                     }
-                    else -> Button(onClick = { asking = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(tr("Request activation", "செயல்படுத்தக் கோரு"))
+                    else -> {
+                        if (mc.church.trialUsed) Text(tr("Your free trial has ended.", "உங்கள் இலவசச் சோதனை முடிந்தது."), fontWeight = FontWeight.Bold)
+                        Button(onClick = { asking = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text(tr("Request activation", "செயல்படுத்தக் கோரு"))
+                        }
                     }
                 }
                 if (failed) Text(tr("Couldn't connect. Check your internet and try again.", "இணைக்க முடியவில்லை. இணையத்தைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்."),
@@ -162,7 +186,9 @@ internal fun PlanStatus(church: Church) {
         Icon(Icons.Filled.WorkspacePremium, null, Modifier.size(18.dp))
         Spacer(Modifier.size(6.dp))
         Text(
-            if (church.isPremium && until != null) fmt(tr("Church Plus · active until {0}", "சபை பிளஸ் · {0} வரை"), Time.shortDate(until.toLocalDateTime(Time.zone).date, lang))
+            if (church.isPaid && until != null) fmt(tr("Church Plus · active until {0}", "சபை பிளஸ் · {0} வரை"), Time.shortDate(until.toLocalDateTime(Time.zone).date, lang))
+            else if (church.inTrial) fmt(tr("Free trial · {0} days left", "இலவசச் சோதனை · {0} நாட்கள் மீதம்"), church.trialDaysLeft)
+            else if (church.trialUsed) tr("Free trial ended · not active", "இலவசச் சோதனை முடிந்தது · இயக்கப்படவில்லை")
             else tr("Church Plus · not active", "சபை பிளஸ் · இயக்கப்படவில்லை"),
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -198,14 +224,30 @@ internal fun AdminScreen(c: Community, onBack: () -> Unit) {
     var reload by remember { mutableIntStateOf(0) }
     var activating by remember { mutableStateOf<Church?>(null) }
     var error by remember { mutableStateOf(false) }
+    var trialDays by remember { mutableIntStateOf(14) }
     LaunchedEffect(reload) {
-        runCatching { requests = c.activationRequests(); churches = c.allChurches(); error = false }.onFailure { error = true }
+        runCatching { requests = c.activationRequests(); churches = c.allChurches(); trialDays = c.trialDays(); error = false }.onFailure { error = true }
     }
     val lang = LocalLang.current
     val now = Clock.System.now()
     Overlay(tr("Church Plus activations", "சபை பிளஸ் செயல்படுத்தல்"), tr("App owner", "செயலி உரிமையாளர்"), onBack = onBack) {
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (error) item { Text(tr("Couldn't load. Check your internet.", "ஏற்ற முடியவில்லை. இணையத்தைச் சரிபார்க்கவும்."), color = MaterialTheme.colorScheme.error) }
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text(tr("Free trial length", "இலவசச் சோதனைக் காலம்"), fontWeight = FontWeight.Bold)
+                        Text(fmt(tr("New trials: {0} days", "புதிய சோதனைகள்: {0} நாட்கள்"), trialDays), style = MaterialTheme.typography.bodySmall)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(7, 14, 30).forEach { d ->
+                                androidx.compose.material3.FilterChip(trialDays == d, {
+                                    scope.launch { runCatching { c.setTrialDays(d) }.onSuccess { trialDays = d } }
+                                }, { Text(fmt(tr("{0} days", "{0} நாட்கள்"), d)) })
+                            }
+                        }
+                    }
+                }
+            }
             item { Text(tr("Requests", "கோரிக்கைகள்"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
             val reqs = requests
             if (reqs == null) item { CircularProgressIndicator() }
@@ -276,5 +318,50 @@ internal fun AdminScreen(c: Community, onBack: () -> Unit) {
                 }) { Text(tr("Turn off", "நிறுத்து"), color = MaterialTheme.colorScheme.error) }
             },
         )
+    }
+}
+
+
+/** Reminds the pastor when the trial is about to end. */
+@Composable
+internal fun TrialReminder(c: Community, mc: MyChurch) {
+    if (mc.me.role != Role.PASTOR || !mc.church.inTrial || mc.church.trialDaysLeft > 3) return
+    var open by remember { mutableStateOf(false) }
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.WorkspacePremium, null)
+            Spacer(Modifier.size(10.dp))
+            Text(
+                if (mc.church.trialDaysLeft == 0) tr("Your free trial ends today.", "உங்கள் இலவசச் சோதனை இன்று முடிகிறது.")
+                else fmt(tr("Your free trial ends in {0} days.", "உங்கள் இலவசச் சோதனை {0} நாட்களில் முடிகிறது."), mc.church.trialDaysLeft),
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = { open = true }) { Text(tr("Keep it", "தொடர")) }
+        }
+    }
+    if (open) AlertDialog(
+        onDismissRequest = { open = false },
+        confirmButton = { TextButton(onClick = { open = false }) { Text(tr("Close", "மூடு")) } },
+        text = { Column(Modifier.fillMaxWidth()) { PaidFeatureCard(c, mc) } },
+    )
+}
+
+/** For the app owner: "2 Church Plus requests" at the top of the Church tab. */
+@Composable
+internal fun AdminRequestsBanner(c: Community, onOpen: () -> Unit) {
+    var count by remember { mutableIntStateOf(0) }
+    LaunchedEffect(c.uid) { if (c.isAdmin()) count = runCatching { c.activationRequests().size }.getOrDefault(0) }
+    if (count == 0) return
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+        onClick = onOpen,
+    ) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.WorkspacePremium, null)
+            Spacer(Modifier.size(10.dp))
+            Text(fmt(tr("{0} new Church Plus request(s)", "{0} புதிய சபை பிளஸ் கோரிக்கை(கள்)"), count), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(tr("Open", "திற"), color = MaterialTheme.colorScheme.primary)
+        }
     }
 }

@@ -15,8 +15,16 @@ data class Church(
     val id: String, val name: String, val city: String, val code: String, val ownerUid: String,
     /** Paid features are on until this time (set only by the app owner). */
     val premiumUntil: Instant? = null,
+    /** End of the free trial, once the pastor has started it. */
+    val trialUntil: Instant? = null,
 ) {
-    val isPremium: Boolean get() = (premiumUntil ?: Instant.DISTANT_PAST) > Clock.System.now()
+    val isPaid: Boolean get() = (premiumUntil ?: Instant.DISTANT_PAST) > Clock.System.now()
+    val inTrial: Boolean get() = !isPaid && (trialUntil ?: Instant.DISTANT_PAST) > Clock.System.now()
+    /** Paid features available (paid plan or trial). */
+    val isPremium: Boolean get() = isPaid || inTrial
+    val trialUsed: Boolean get() = trialUntil != null
+    /** Whole days left in the trial (0 on the last day). */
+    val trialDaysLeft: Int get() = trialUntil?.let { ((it - Clock.System.now()).inWholeHours / 24).toInt().coerceAtLeast(0) } ?: 0
 }
 
 /** A pastor's request to switch on the paid features. */
@@ -83,7 +91,7 @@ data class Call(
 }
 
 data class Alert(val churchId: String, val kind: Kind, val title: String, val text: String, val at: Instant) {
-    enum class Kind { ANNOUNCEMENT, GROUP, REQUEST, REPLY, DIRECT, MEETING }
+    enum class Kind { ANNOUNCEMENT, GROUP, REQUEST, REPLY, DIRECT, MEETING, ACTIVATION }
 }
 
 /**
@@ -392,6 +400,18 @@ class Community(val auth: FireAuth, private val db: FireStore) {
     }
     suspend fun closeActivationRequest(churchId: String) = db.delete("activation/$churchId")
 
+    /** Free-trial length in days (set by the app owner). */
+    suspend fun trialDays(): Int = runCatching { db.get("config/app")?.long("trialDays")?.toInt()?.takeIf { it > 0 } }.getOrNull() ?: 14
+    suspend fun setTrialDays(days: Int) { db.merge("config/app", mapOf("trialDays" to days)) }
+
+    /** Pastor: start the one free trial for this church. */
+    suspend fun startTrial(churchId: String): Church {
+        val days = trialDays()
+        // A minute short of the limit so the server's clock check always passes.
+        db.merge("churches/$churchId", mapOf("trialUntil" to now() + (days * 24 * 60 - 1).minutes))
+        return church(db.get("churches/$churchId")!!)
+    }
+
     // ---------------------------------------------------------------- alerts for notifications
 
     /** Things other people posted after [since] that this person should hear about. */
@@ -442,12 +462,18 @@ class Community(val auth: FireAuth, private val db: FireStore) {
                 }
             }
         }
+        // App owner: new Church Plus requests.
+        if (isAdmin()) runCatching {
+            activationRequests().filter { (it.requestedAt ?: Instant.DISTANT_PAST) > since }.forEach {
+                out += Alert(it.churchId, Alert.Kind.ACTIVATION, it.churchName, "${it.name} · ${it.contact}", it.requestedAt ?: since)
+            }
+        }
         return out.sortedBy { it.at }
     }
 
     // ---------------------------------------------------------------- mapping
 
-    private fun church(d: Doc) = Church(d.id, d.str("name"), d.str("city"), d.str("code"), d.str("ownerUid"), d.time("premiumUntil"))
+    private fun church(d: Doc) = Church(d.id, d.str("name"), d.str("city"), d.str("code"), d.str("ownerUid"), d.time("premiumUntil"), d.time("trialUntil"))
     private fun activation(d: Doc) = ActivationRequest(
         d.id, d.str("churchName"), d.str("city"), d.str("uid"), d.str("name"), d.str("email"), d.str("contact"), d.str("note"), d.time("requestedAt"),
     )

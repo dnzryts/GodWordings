@@ -88,6 +88,21 @@ class CommunityTest {
         admin.closeActivationRequest(cid)
         assertTrue(pastor.myChurches().single().church.isPremium)
 
+        // Free trial: once per church, no longer than the owner allows.
+        admin.setTrialDays(7)
+        val other = leader.createChurch("Hope Chapel", "Johor").church
+        assertTrue(!other.isPremium)
+        val trial = leader.startTrial(other.id)
+        assertTrue(trial.isPremium && trial.inTrial && trial.trialDaysLeft in 5..7, "$trial")
+        denied { leader.startTrial(other.id) }
+        denied {
+            FireStore(cfg, http, leader.auth).merge("churches/${other.id}", mapOf("trialUntil" to Clock.System.now() + kotlin.time.Duration.parse("30d")))
+        }
+        assertEquals(7, member.trialDays())
+        leader.requestActivation(other, "+60 12 345 6789", "Trial is great")
+        assertTrue(admin.alerts(kotlinx.datetime.Instant.DISTANT_PAST).any { it.kind == Alert.Kind.ACTIVATION && it.churchId == other.id })
+        leader.leave(other.id)
+
         // Nobody can make themselves pastor or join as one.
         denied { outsider.auth.let { FireStore(cfg, http, it) }.create("churches/$cid/members", mapOf("name" to "x", "role" to "pastor"), id = outsider.uid) }
         denied { member.setRole(cid, member.uid, Role.PASTOR) }
