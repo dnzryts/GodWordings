@@ -506,8 +506,9 @@ private fun ChurchHeader(c: Community, mc: MyChurch, all: List<MyChurch>, s: Set
         }
         IconButton(onClick = { settings = !settings }) { Icon(Icons.Filled.People, tr("Members", "உறுப்பினர்கள்")) }
     }
-    if (settings) MembersOverlay(c, mc, s) { settings = false }
     if (showId) AccountIdDialog(c) { showId = false }
+    if (settings || churchSettings || addMore || admin) Box(Modifier.fillMaxSize()) {
+    if (settings) MembersOverlay(c, mc, s) { settings = false }
     if (churchSettings) ChurchSettingsOverlay(c, mc, s) { churchSettings = false }
     if (admin) AdminScreen(c) { admin = false; scope.launch { runCatching { CommunityHub.refresh() } } }
     if (addMore) Overlay(tr("Add a church", "திருச்சபையைச் சேர்"), onBack = { addMore = false }) {
@@ -515,6 +516,7 @@ private fun ChurchHeader(c: Community, mc: MyChurch, all: List<MyChurch>, s: Set
         val now by CommunityHub.churches.collectAsState()
         LaunchedEffect(now?.size) { if ((now?.size ?: 0) > before) addMore = false }
         JoinOrCreatePage(c, s)
+    }
     }
 }
 
@@ -543,6 +545,7 @@ private fun MembersOverlay(c: Community, mc: MyChurch, s: Settings, onClose: () 
         mc.church.name, mc.church.code,
     )
 
+    Box(Modifier.fillMaxSize()) {
     Overlay(mc.church.name, tr("Members", "உறுப்பினர்கள்"), onBack = onClose, actions = {
         if (isPastor) IconButton(onClick = { editChurch = true }) { Icon(Icons.Filled.Edit, tr("Edit", "திருத்து")) }
     }) {
@@ -586,6 +589,7 @@ private fun MembersOverlay(c: Community, mc: MyChurch, s: Settings, onClose: () 
         }
     }
     if (editChurch) ChurchSettingsOverlay(c, mc, s) { editChurch = false }
+    }
     if (confirmLeave) AlertDialog(
         onDismissRequest = { confirmLeave = false },
         title = { Text(tr("Leave this church?", "இந்தத் திருச்சபையை விட்டு விலகவா?")) },
