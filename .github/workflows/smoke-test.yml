@@ -38,7 +38,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: |
-            adb install -r app/build/outputs/apk/release/app-release.apk
+            adb install -r app/build/outputs/apk/release/app-x86_64-release.apk
             adb shell pm grant com.biblewordings.app android.permission.POST_NOTIFICATIONS || true
             adb logcat -c
             adb shell am start -W -n com.biblewordings.app/.MainActivity

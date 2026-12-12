@@ -43,7 +43,9 @@ jobs:
 
       - name: Collect outputs
         run: |
-          cp app/build/outputs/apk/release/app-release.apk GodWordings-${{ github.run_number }}.apk
+          # Modern phones (64-bit) get the main APK; older 32-bit phones the -armv7 one.
+          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk GodWordings-${{ github.run_number }}.apk
+          cp app/build/outputs/apk/release/app-armeabi-v7a-release.apk GodWordings-${{ github.run_number }}-armv7.apk
           cp app/build/outputs/bundle/release/app-release.aab GodWordings-${{ github.run_number }}.aab
           rm -f "$RUNNER_TEMP/release.jks"
 
@@ -53,6 +55,7 @@ jobs:
           name: GodWordings-${{ github.run_number }}
           path: |
             GodWordings-${{ github.run_number }}.apk
+            GodWordings-${{ github.run_number }}-armv7.apk
             GodWordings-${{ github.run_number }}.aab
 
       - name: Publish release
@@ -64,8 +67,10 @@ jobs:
           body: |
             Developer: Dinesh Kumar
             Signed with the ${{ env.SIGNED }} key. Built from ${{ github.sha }}.
-            - `.apk` — install directly on Android 8.0+
+            - `.apk` — install directly on Android 8.0+ (most phones)
+            - `-armv7.apk` — for older 32-bit phones if the main one won't install
             - `.aab` — upload to Google Play Console
           files: |
             GodWordings-${{ github.run_number }}.apk
+            GodWordings-${{ github.run_number }}-armv7.apk
             GodWordings-${{ github.run_number }}.aab

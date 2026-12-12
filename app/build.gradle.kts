@@ -5,6 +5,18 @@ plugins {
 }
 
 android {
+    // One APK per phone processor type (the call engine is large); Play builds its own split from the bundle.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = false
+        }
+    }
+    // Compress native libraries inside the APK: smaller download for sideloaded installs.
+    packaging { jniLibs { useLegacyPackaging = true } }
+
     namespace = "com.biblewordings.app"
     compileSdk = 36
 
@@ -14,7 +26,6 @@ android {
         targetSdk = 36
         // CI passes the GitHub run number so every build can be installed over the previous one.
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         versionName = "1.1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
     }
 
