@@ -427,6 +427,10 @@ private fun MeetingDialog(
                     SegmentedButton(inApp, { inApp = true }, SegmentedButtonDefaults.itemShape(0, 2), enabled = allowInApp) { Text(tr("In the app", "செயலியில்")) }
                     SegmentedButton(!inApp, { inApp = false }, SegmentedButtonDefaults.itemShape(1, 2)) { Text(tr("Link", "இணைப்பு")) }
                 }
+                if (!allowInApp) Text(
+                    if (!callsEnabled) tr("In-app calls are not set up in this version of the app yet. Use a meeting link for now.", "செயலியில் அழைப்புகள் இந்தப் பதிப்பில் இன்னும் அமைக்கப்படவில்லை. இப்போதைக்கு கூட்ட இணைப்பைப் பயன்படுத்தவும்.")
+                    else tr("In-app meetings need Church Plus or the free trial. Use a meeting link for now.", "செயலியில் கூட்டங்களுக்கு Church Plus அல்லது இலவச சோதனை தேவை. இப்போதைக்கு கூட்ட இணைப்பைப் பயன்படுத்தவும்."),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (inApp) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(video, { video = true }, { Text(tr("Video", "வீடியோ")) }, leadingIcon = { Icon(Icons.Filled.Videocam, null, Modifier.size(16.dp)) })
                     FilterChip(!video, { video = false }, { Text(tr("Voice only", "குரல் மட்டும்")) }, leadingIcon = { Icon(Icons.Filled.Call, null, Modifier.size(16.dp)) })

@@ -524,5 +524,7 @@
 "Encrypted message — can't be read on this phone": "加密消息——无法在此手机上读取",
 "Encrypted prayer request": "加密的代祷事项",
 "Encrypted prayer request — can't be read on this phone": "加密的代祷事项——无法在此手机上读取",
-"Encrypted message": "加密消息"
+"Encrypted message": "加密消息",
+"In-app calls are not set up in this version of the app yet. Use a meeting link for now.": "此版本尚未设置应用内通话。请暂时使用会议链接。",
+"In-app meetings need Church Plus or the free trial. Use a meeting link for now.": "应用内会议需要 Church Plus 或免费试用。请暂时使用会议链接。"
 }

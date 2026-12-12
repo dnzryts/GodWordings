@@ -524,5 +524,7 @@
 "Encrypted message — can't be read on this phone": "Pesan terenkripsi — tidak bisa dibaca di ponsel ini",
 "Encrypted prayer request": "Pokok doa terenkripsi",
 "Encrypted prayer request — can't be read on this phone": "Pokok doa terenkripsi — tidak bisa dibaca di ponsel ini",
-"Encrypted message": "Pesan terenkripsi"
+"Encrypted message": "Pesan terenkripsi",
+"In-app calls are not set up in this version of the app yet. Use a meeting link for now.": "Panggilan dalam aplikasi belum diatur di versi ini. Untuk sementara gunakan tautan rapat.",
+"In-app meetings need Church Plus or the free trial. Use a meeting link for now.": "Rapat dalam aplikasi memerlukan Church Plus atau uji coba gratis. Untuk sementara gunakan tautan rapat."
 }
