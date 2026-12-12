@@ -187,6 +187,26 @@ object VideoRepository {
         ch
     }
 
+    /** Looks up a channel or playlist without following it (for the church settings page). */
+    suspend fun lookUpChannel(input: String): Result<YtChannel> = runCatching {
+        val key = resolveKey(input)
+        val stub = YtChannel(key, "", input.trim())
+        val feed = parseFeed(get(stub.feedUrl), key)
+        stub.copy(title = feed.title.ifBlank { input.trim() })
+    }
+
+    /** Follows channels whose key is already known (shared by a church); no network needed. */
+    suspend fun followKnown(list: List<YtChannel>) {
+        ensure()
+        lock.withLock {
+            val have = _channels.value.map { it.key }.toSet()
+            val add = list.filter { it.key !in have }.distinctBy { it.key }
+            if (add.isEmpty()) return
+            _channels.value = _channels.value + add
+            writeChannels()
+        }
+    }
+
     suspend fun removeChannel(key: String) {
         ensure()
         lock.withLock {

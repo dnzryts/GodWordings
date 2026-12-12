@@ -154,7 +154,7 @@ private class Busy {
 }
 
 @Composable
-private fun friendly(e: Throwable): String {
+internal fun friendly(e: Throwable): String {
     val code = (e as? FirebaseException)?.code ?: ""
     val msg = e.message ?: ""
     return when {
@@ -174,7 +174,7 @@ private fun friendly(e: Throwable): String {
 private fun rememberBusy() = remember { Busy() }
 
 @Composable
-private fun ErrorText(text: String?) {
+internal fun ErrorText(text: String?) {
     if (text != null) Text(text, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
 }
 
@@ -473,6 +473,7 @@ private fun ChurchHeader(c: Community, mc: MyChurch, all: List<MyChurch>, s: Set
     var settings by remember { mutableStateOf(false) }
     var addMore by remember { mutableStateOf(false) }
     var showId by remember { mutableStateOf(false) }
+    var churchSettings by remember { mutableStateOf(false) }
     var admin by remember { mutableStateOf(false) }
     var isAdmin by remember { mutableStateOf(false) }
     LaunchedEffect(c.uid) { isAdmin = c.isAdmin() }
@@ -497,6 +498,7 @@ private fun ChurchHeader(c: Community, mc: MyChurch, all: List<MyChurch>, s: Set
                 }
                 HorizontalDivider()
                 DropdownMenuItem(text = { Text(tr("Join or start another church", "மற்றொரு திருச்சபையில் சேர் / தொடங்கு")) }, onClick = { addMore = true; menu = false })
+                if (mc.me.role == Role.PASTOR) DropdownMenuItem(text = { Text(tr("Church settings", "திருச்சபை அமைப்புகள்")) }, onClick = { churchSettings = true; menu = false })
                 DropdownMenuItem(text = { Text(tr("My account ID", "என் கணக்கு ID")) }, onClick = { showId = true; menu = false })
                 if (isAdmin) DropdownMenuItem(text = { Text(tr("Church Plus activations", "சபை பிளஸ் செயல்படுத்தல்")) }, onClick = { admin = true; menu = false })
                 DropdownMenuItem(text = { Text(tr("Sign out", "வெளியேறு")) }, onClick = { CommunityHub.signOut(); menu = false })
@@ -506,6 +508,7 @@ private fun ChurchHeader(c: Community, mc: MyChurch, all: List<MyChurch>, s: Set
     }
     if (settings) MembersOverlay(c, mc, s) { settings = false }
     if (showId) AccountIdDialog(c) { showId = false }
+    if (churchSettings) ChurchSettingsOverlay(c, mc, s) { churchSettings = false }
     if (admin) AdminScreen(c) { admin = false; scope.launch { runCatching { CommunityHub.refresh() } } }
     if (addMore) Overlay(tr("Add a church", "திருச்சபையைச் சேர்"), onBack = { addMore = false }) {
         val before = all.size
@@ -582,12 +585,7 @@ private fun MembersOverlay(c: Community, mc: MyChurch, s: Settings, onClose: () 
             }
         }
     }
-    if (editChurch) ChurchEditDialog(mc.church, onDismiss = { editChurch = false }) { name, city ->
-        scope.launch {
-            runCatching { c.updateChurch(mc.church.id, name, city) }.onFailure { errorCause = it }
-            CommunityHub.refresh(); editChurch = false
-        }
-    }
+    if (editChurch) ChurchSettingsOverlay(c, mc, s) { editChurch = false }
     if (confirmLeave) AlertDialog(
         onDismissRequest = { confirmLeave = false },
         title = { Text(tr("Leave this church?", "இந்தத் திருச்சபையை விட்டு விலகவா?")) },
@@ -643,6 +641,7 @@ private fun NewsPage(c: Community, mc: MyChurch, s: Settings) {
     Box(Modifier.fillMaxSize()) {
         LazyColumn(contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { TrialReminder(c, mc) }
+            item { ChurchInfoCard(mc, s) }
             item { MeetingsSection(c, mc, s, reload) }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {

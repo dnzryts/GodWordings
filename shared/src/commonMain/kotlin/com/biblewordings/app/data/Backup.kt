@@ -17,7 +17,7 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 object Backup {
     private val files = listOf(NotesRepository.FILE, MarksRepository.FILE, ProgressRepository.FILE, ChurchRepository.FILE,
-        VideoRepository.CHANNELS_FILE, VideoRepository.STATE_FILE)
+        VideoRepository.CHANNELS_FILE, VideoRepository.STATE_FILE, "church_sync.json")
 
     suspend fun export(): ByteArray {
         val root = buildJsonObject {

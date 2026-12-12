@@ -78,6 +78,24 @@ class CommunityTest {
         pastor.requestActivation(mc.church, "+65 8123 4567", "Please activate for our church")
         denied { pastor.setPremium(cid, Clock.System.now() + kotlin.time.Duration.parse("365d"), "yearly") }
         pastor.updateChurch(cid, "Grace Church", "Singapore")
+
+        // Church settings: the pastor saves them once; every member reads them with the church.
+        val settings = ChurchInfo(
+            address = "1 Grace Road", phone = "+65 6123 4567", website = "grace.example.org", about = "Welcome!",
+            services = listOf(com.biblewordings.app.data.ChurchService(id = 11, title = "Sunday worship", days = setOf(7), time = "09:30")),
+            channels = listOf(SharedChannel("c:UCabcdefghijklmnopqrstuv", "Grace Sermons", "https://youtube.com/@grace")),
+        )
+        pastor.updateChurchSettings(cid, "Grace Church", "Singapore", settings)
+        val seen = member.myChurches().first { it.church.id == cid }.church
+        assertEquals("1 Grace Road", seen.info.address)
+        assertEquals("Welcome!", seen.info.about)
+        assertEquals(listOf("Sunday worship"), seen.info.services.map { it.title })
+        assertEquals("09:30", seen.info.services.first().time)
+        assertEquals(listOf("c:UCabcdefghijklmnopqrstuv"), seen.info.channels.map { it.key })
+        denied { member.updateChurchSettings(cid, "Hijacked", "", ChurchInfo()) }
+        denied { leader.updateChurchSettings(cid, "Hijacked", "", ChurchInfo()) }
+        assertTrue(ChurchSync.localId(cid, 11) < 0)
+        assertEquals(ChurchSync.localId(cid, 11), ChurchSync.localId(cid, 11))
         val admin = user("admin")
         makeAdmin(admin.uid)
         assertTrue(admin.isAdmin())

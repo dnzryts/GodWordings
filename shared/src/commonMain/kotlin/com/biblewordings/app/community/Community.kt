@@ -1,5 +1,8 @@
 package com.biblewordings.app.community
 
+import kotlinx.serialization.builtins.ListSerializer
+import com.biblewordings.app.data.ChurchService
+import com.biblewordings.app.data.AppJson
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import kotlin.random.Random
@@ -17,6 +20,8 @@ data class Church(
     val premiumUntil: Instant? = null,
     /** End of the free trial, once the pastor has started it. */
     val trialUntil: Instant? = null,
+    /** Church settings the pastor shares with every member. */
+    val info: ChurchInfo = ChurchInfo(),
 ) {
     val isPaid: Boolean get() = (premiumUntil ?: Instant.DISTANT_PAST) > Clock.System.now()
     val inTrial: Boolean get() = !isPaid && (trialUntil ?: Instant.DISTANT_PAST) > Clock.System.now()
@@ -25,6 +30,20 @@ data class Church(
     val trialUsed: Boolean get() = trialUntil != null
     /** Whole days left in the trial (0 on the last day). */
     val trialDaysLeft: Int get() = trialUntil?.let { ((it - Clock.System.now()).inWholeHours / 24).toInt().coerceAtLeast(0) } ?: 0
+}
+
+/** A YouTube channel or playlist the church shares with its members. */
+@kotlinx.serialization.Serializable
+data class SharedChannel(val key: String, val title: String = "", val url: String = "")
+
+/** Church-level settings, set by the pastor and applied on every member's phone. */
+data class ChurchInfo(
+    val address: String = "", val mapUrl: String = "", val phone: String = "", val email: String = "",
+    val website: String = "", val about: String = "",
+    val services: List<com.biblewordings.app.data.ChurchService> = emptyList(),
+    val channels: List<SharedChannel> = emptyList(),
+) {
+    val hasContact: Boolean get() = listOf(address, mapUrl, phone, email, website, about).any { it.isNotBlank() }
 }
 
 /** A pastor's request to switch on the paid features. */
@@ -169,6 +188,18 @@ class Community(val auth: FireAuth, private val db: FireStore, private val keys:
 
     suspend fun updateChurch(churchId: String, name: String, city: String) {
         db.merge("churches/$churchId", mapOf("name" to name.trim(), "city" to city.trim()))
+    }
+
+    /** Saves the church settings that every member's app picks up (pastor only). */
+    suspend fun updateChurchSettings(churchId: String, name: String, city: String, info: ChurchInfo) {
+        db.merge("churches/$churchId", mapOf(
+            "name" to name.trim(), "city" to city.trim(),
+            "address" to info.address.trim(), "mapUrl" to info.mapUrl.trim(), "phone" to info.phone.trim(),
+            "email" to info.email.trim(), "website" to info.website.trim(), "about" to info.about.trim(),
+            "services" to AppJson.encodeToString(ListSerializer(ChurchService.serializer()), info.services.map { it.copy(fromChurch = "") }),
+            "channels" to AppJson.encodeToString(ListSerializer(SharedChannel.serializer()), info.channels),
+            "settingsAt" to Clock.System.now(),
+        ))
     }
 
     suspend fun members(churchId: String): List<Member> =
@@ -581,7 +612,12 @@ class Community(val auth: FireAuth, private val db: FireStore, private val keys:
 
     // ---------------------------------------------------------------- mapping
 
-    private fun church(d: Doc) = Church(d.id, d.str("name"), d.str("city"), d.str("code"), d.str("ownerUid"), d.time("premiumUntil"), d.time("trialUntil"))
+    private fun church(d: Doc) = Church(d.id, d.str("name"), d.str("city"), d.str("code"), d.str("ownerUid"), d.time("premiumUntil"), d.time("trialUntil"),
+        ChurchInfo(
+            d.str("address"), d.str("mapUrl"), d.str("phone"), d.str("email"), d.str("website"), d.str("about"),
+            runCatching { AppJson.decodeFromString(ListSerializer(ChurchService.serializer()), d.str("services").ifBlank { "[]" }) }.getOrDefault(emptyList()),
+            runCatching { AppJson.decodeFromString(ListSerializer(SharedChannel.serializer()), d.str("channels").ifBlank { "[]" }) }.getOrDefault(emptyList()),
+        ))
     private fun activation(d: Doc) = ActivationRequest(
         d.id, d.str("churchName"), d.str("city"), d.str("uid"), d.str("name"), d.str("email"), d.str("contact"), d.str("note"), d.time("requestedAt"),
     )

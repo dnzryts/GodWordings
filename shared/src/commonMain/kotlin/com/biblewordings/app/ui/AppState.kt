@@ -69,7 +69,7 @@ class AppState(private val scope: CoroutineScope) {
     fun markActive() = scope.launch { progress.markActive() }
 
     fun saveService(sv: ChurchService) = scope.launch { church.upsert(sv); resync() }
-    fun deleteService(id: Long) = scope.launch { church.delete(id); resync() }
+    fun deleteService(id: Long) = scope.launch { com.biblewordings.app.community.ChurchSync.hideService(id); church.delete(id); resync() }
 
     var videosRefreshing by mutableStateOf(false)
         private set
@@ -81,7 +81,7 @@ class AppState(private val scope: CoroutineScope) {
         onErrors(errors)
     }
     suspend fun addChannel(input: String) = videos.addChannel(input).also { if (it.isSuccess) resync() }
-    fun removeChannel(key: String) = scope.launch { videos.removeChannel(key); resync() }
+    fun removeChannel(key: String) = scope.launch { com.biblewordings.app.community.ChurchSync.hideChannel(key); videos.removeChannel(key); resync() }
     fun setVideoAlerts(on: Boolean) = scope.launch { prefs.setVideoAlerts(on); resync() }
 
     fun saveNote(n: Note) = scope.launch { notes.upsert(n) }

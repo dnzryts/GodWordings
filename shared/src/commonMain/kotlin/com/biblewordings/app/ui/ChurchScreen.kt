@@ -133,6 +133,8 @@ fun ChurchScreen(state: AppState, s: Settings) {
                         Column(Modifier.padding(start = 16.dp, top = 12.dp, end = 4.dp, bottom = 4.dp)) {
                             Text("⛪ " + sv.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Text(whenLabel(sv, s.lang), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+                            if (sv.fromChurch.isNotBlank()) Text(trf("From {0}", "{0} வழங்கியது", sv.fromChurch), style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                             val place = listOf(sv.church, sv.address).filter { it.isNotBlank() }.joinToString(", ")
                             if (place.isNotBlank()) Text("📍 $place", style = MaterialTheme.typography.bodySmall)
                             Text(reminderLabel(sv.remind, s.lang), style = MaterialTheme.typography.bodySmall,
@@ -184,7 +186,7 @@ fun reminderLabel(remind: Int, lang: Lang): String {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ServiceEditor(initial: ChurchService, s: Settings, onSave: (ChurchService) -> Unit, onCancel: () -> Unit) {
+internal fun ServiceEditor(initial: ChurchService, s: Settings, onSave: (ChurchService) -> Unit, onCancel: () -> Unit) {
     val platform = LocalPlatform.current
     val lg = s.lang; val ta = lg == Lang.TA
     var sv by remember { mutableStateOf(initial) }

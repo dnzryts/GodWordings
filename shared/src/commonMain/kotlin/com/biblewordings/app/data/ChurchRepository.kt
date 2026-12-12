@@ -27,6 +27,8 @@ data class ChurchService(
     val lat: Double? = null,
     val lng: Double? = null,
     val remind: Int = 30,              // minutes before; 0 = at start; -1 = no reminder
+    /** Name of the church community this service came from ("" when the person added it). */
+    val fromChurch: String = "",
 ) {
     val weekly: Boolean get() = oneDate.isBlank()
     val hasPlace: Boolean get() = lat != null || mapUrl.isNotBlank() || church.isNotBlank() || address.isNotBlank()
@@ -86,6 +88,9 @@ object ChurchRepository {
     }
 
     suspend fun delete(id: Long) { ensure(); save(_services.value.filterNot { it.id == id }) }
+
+    /** Replaces the whole list in one write. */
+    fun setAll(list: List<ChurchService>) { ensure(); save(list) }
 
     fun reload() { loaded = true; _services.value = read() }
 

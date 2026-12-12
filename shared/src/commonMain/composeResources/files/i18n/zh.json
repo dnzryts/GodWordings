@@ -526,5 +526,22 @@
 "Encrypted prayer request — can't be read on this phone": "加密的代祷事项——无法在此手机上读取",
 "Encrypted message": "加密消息",
 "In-app calls are not set up in this version of the app yet. Use a meeting link for now.": "此版本尚未设置应用内通话。请暂时使用会议链接。",
-"In-app meetings need Church Plus or the free trial. Use a meeting link for now.": "应用内会议需要 Church Plus 或免费试用。请暂时使用会议链接。"
+"In-app meetings need Church Plus or the free trial. Use a meeting link for now.": "应用内会议需要 Church Plus 或免费试用。请暂时使用会议链接。",
+"Church settings": "教会设置",
+"From {0}": "来自 {0}",
+"Service time": "聚会时间",
+"Saving…": "正在保存…",
+"Everything here goes to all members automatically: service times with reminders, your YouTube channels in Sermons, and the church's contact details. Changes reach them the next time they open the app.": "这里的所有内容都会自动发送给全体会友：带提醒的聚会时间、讲道栏目中的 YouTube 频道，以及教会的联系方式。会友下次打开应用时就会收到更改。",
+"Phone": "电话",
+"Website": "网站",
+"About the church (optional)": "关于教会（可选）",
+"Service times": "聚会时间",
+"Members get these in their Church timings with a reminder. They can change the reminder for themselves.": "会友会在“教会时间”中收到这些时间和提醒，并可自行修改提醒。",
+"Add service time": "添加聚会时间",
+"Your church's sermons and live streams. Members see the new videos under Sermons.": "教会的讲道和直播。会友可在“讲道”中看到新视频。",
+"Channel link or @handle": "频道链接或 @名称",
+"Couldn't find that channel. Check the link and your internet.": "找不到该频道。请检查链接和网络。",
+"Add": "添加",
+"Call": "拨打",
+"Added to your app: {0} service times, {1} YouTube channels.": "已添加到你的应用：{0} 个聚会时间，{1} 个 YouTube 频道。"
 }

@@ -526,5 +526,22 @@
 "Encrypted prayer request — can't be read on this phone": "Pokok doa terenkripsi — tidak bisa dibaca di ponsel ini",
 "Encrypted message": "Pesan terenkripsi",
 "In-app calls are not set up in this version of the app yet. Use a meeting link for now.": "Panggilan dalam aplikasi belum diatur di versi ini. Untuk sementara gunakan tautan rapat.",
-"In-app meetings need Church Plus or the free trial. Use a meeting link for now.": "Rapat dalam aplikasi memerlukan Church Plus atau uji coba gratis. Untuk sementara gunakan tautan rapat."
+"In-app meetings need Church Plus or the free trial. Use a meeting link for now.": "Rapat dalam aplikasi memerlukan Church Plus atau uji coba gratis. Untuk sementara gunakan tautan rapat.",
+"Church settings": "Pengaturan gereja",
+"From {0}": "Dari {0}",
+"Service time": "Jadwal ibadah",
+"Saving…": "Menyimpan…",
+"Everything here goes to all members automatically: service times with reminders, your YouTube channels in Sermons, and the church's contact details. Changes reach them the next time they open the app.": "Semua di sini otomatis dikirim ke seluruh jemaat: jadwal ibadah dengan pengingat, channel YouTube Anda di Khotbah, dan kontak gereja. Perubahan sampai saat mereka membuka aplikasi berikutnya.",
+"Phone": "Telepon",
+"Website": "Situs web",
+"About the church (optional)": "Tentang gereja (opsional)",
+"Service times": "Jadwal ibadah",
+"Members get these in their Church timings with a reminder. They can change the reminder for themselves.": "Jemaat mendapatkannya di Jadwal gereja dengan pengingat. Mereka bisa mengubah pengingat sendiri.",
+"Add service time": "Tambah jadwal ibadah",
+"Your church's sermons and live streams. Members see the new videos under Sermons.": "Khotbah dan siaran langsung gereja Anda. Jemaat melihat video baru di Khotbah.",
+"Channel link or @handle": "Tautan channel atau @nama",
+"Couldn't find that channel. Check the link and your internet.": "Channel tidak ditemukan. Periksa tautan dan internet Anda.",
+"Add": "Tambah",
+"Call": "Telepon",
+"Added to your app: {0} service times, {1} YouTube channels.": "Ditambahkan ke aplikasi Anda: {0} jadwal ibadah, {1} channel YouTube."
 }

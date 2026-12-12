@@ -3,6 +3,7 @@ package com.biblewordings.app.community
 import com.biblewordings.app.data.resText
 import com.biblewordings.app.platform.AppFiles
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.datetime.Clock
@@ -87,6 +88,7 @@ object CommunityHub {
         if (!c.signedIn) return
         val list = c.myChurches()
         _churches.value = list
+        syncSettings(list)
         val pick = list.firstOrNull { it.church.id == state.currentChurch } ?: list.firstOrNull()
         _current.value = pick
         if (pick != null && pick.church.id != state.currentChurch) select(pick)
@@ -100,6 +102,14 @@ object CommunityHub {
     fun added(mc: MyChurch) {
         _churches.value = (_churches.value.orEmpty().filter { it.church.id != mc.church.id } + mc)
         select(mc)
+        syncSettings(_churches.value.orEmpty())
+    }
+
+    private val syncScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
+
+    /** Puts each church's service times and YouTube channels on this phone (in the background). */
+    private fun syncSettings(list: List<MyChurch>) {
+        syncScope.launch { runCatching { ChurchSync.apply(list.map { it.church }) } }
     }
 
     /** New posts since the last check (for notifications); moves the checkpoint forward. */
