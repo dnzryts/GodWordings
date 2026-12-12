@@ -122,8 +122,13 @@ private class CallState(ctx: Context, private val appId: String, private val vid
     }
 
     val engine: RtcEngine? = runCatching {
-        RtcEngine.create(RtcEngineConfig().apply { mContext = ctx.applicationContext; mAppId = appId; mEventHandler = handler })
-    }.onFailure { error = "Couldn't start the call: ${it.message}" }.getOrNull()
+        // Named explicitly: inside apply{}, a bare "appId" can resolve to the config object's own (empty) value.
+        val id = this@CallState.appId.trim()
+        RtcEngine.create(RtcEngineConfig().also { it.mContext = ctx.applicationContext; it.mAppId = id; it.mEventHandler = handler })
+    }.onFailure {
+        error = if (it.message.orEmpty().contains("101")) "Calls are switched off: the call service didn't recognise this app's Agora App ID."
+            else "Couldn't start the call: ${it.message}"
+    }.getOrNull()
 
     fun join(channel: String, uid: Int) {
         val e = engine ?: return
