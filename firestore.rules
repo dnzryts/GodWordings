@@ -90,7 +90,7 @@ service cloud.firestore {
 
       // Scheduled prayer meetings, for the whole church (groupId '') or one group.
       match /meetings/{mid} {
-        function visible(d) { return d.groupId == '' || isLeader(cid) || inGroup(cid, d.groupId); }
+        function visible(d) { return isLeader(cid) || d.groupId == '' || inGroup(cid, d.groupId); }
         function leadsGroup(gid) {
           return gid != '' && get(/databases/$(db)/documents/churches/$(cid)/groups/$(gid)).data.leaderUid == me();
         }
@@ -102,10 +102,10 @@ service cloud.firestore {
 
       // Live calls: church-wide, a group's, or one member with the pastoral team (threadUid).
       match /calls/{callId} {
+        // Leaders first, so their unfiltered lists never look at fields they didn't filter on.
         function canJoin(d) {
-          return isMember(cid) && (
-            (d.threadUid == '' && (d.groupId == '' || isLeader(cid) || inGroup(cid, d.groupId))) ||
-            (d.threadUid != '' && (isLeader(cid) || d.threadUid == me())));
+          return isLeader(cid) || (isMember(cid) && (
+            (d.threadUid == '' && (d.groupId == '' || inGroup(cid, d.groupId))) || d.threadUid == me()));
         }
         allow read: if canJoin(resource.data);
         // Anyone in a group may start its call; church-wide calls need a leader or a scheduled meeting.

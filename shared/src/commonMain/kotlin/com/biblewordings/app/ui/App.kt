@@ -57,7 +57,10 @@ fun BibleWordingsApp(platform: PlatformServices) {
                                 pick(lg, "Fingerprint, face or screen lock", "கைரேகை / முகம் அல்லது திரைப் பூட்டு"),
                             ) { ok -> if (ok) AppLock.unlocked = true }
                         }
-                    } else AppRoot(initialTab = AppNav.openTab)
+                    } else {
+                        AppRoot(initialTab = AppNav.openTab)
+                        CallHost(settings.lang)
+                    }
                 }
                 if (intro) IntroAnimation(onDone = { intro = false })
             }

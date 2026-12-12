@@ -43,6 +43,8 @@ data class FirebaseConfig(
     val apiKey: String,
     val projectId: String,
     val webClientId: String = "",
+    /** Agora project App ID for in-app audio/video calls (empty = calls off). */
+    val agoraAppId: String = "",
     val authHost: String? = null,
     val firestoreHost: String? = null,
 )

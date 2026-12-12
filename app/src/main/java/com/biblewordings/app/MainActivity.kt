@@ -51,6 +51,12 @@ class MainActivity : FragmentActivity() {
         onLocation?.invoke(res.values.any { it }); onLocation = null
     }
 
+    private var onPermissions: ((Map<String, Boolean>) -> Unit)? = null
+    private val permissionsLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
+        onPermissions?.invoke(res); onPermissions = null
+    }
+    fun askPermissions(perms: Array<String>, cb: (Map<String, Boolean>) -> Unit) { onPermissions = cb; permissionsLauncher.launch(perms) }
+
     fun pickImage(cb: (ByteArray?) -> Unit) { onImage = cb; pickImageLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     fun takePhoto(cb: (ByteArray?) -> Unit) {
         onPhoto = cb

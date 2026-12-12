@@ -627,6 +627,7 @@ private fun NewsPage(c: Community, mc: MyChurch, s: Settings) {
     }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item { MeetingsSection(c, mc, s, reload) }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("Announcements", "அறிவிப்புகள்"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -863,6 +864,9 @@ private fun GroupOverlay(
     LaunchedEffect(g.id, isIn) { runCatching { c.groupMembers(mc.church.id, g.id) }.onSuccess { members = it } }
 
     Overlay(g.name, scheduleText(g, s.lang), onBack = onBack, actions = {
+        if (isIn || mc.me.role.isLeader) CallActions { video ->
+            scope.launch { runCatching { startCall(c, mc.church.id, g.name, video, groupId = g.id) }.onFailure { errorCause = it } }
+        }
         if (canEdit) {
             IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, tr("Edit", "திருத்து")) }
             IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, tr("Delete", "நீக்கு")) }
@@ -893,6 +897,7 @@ private fun GroupOverlay(
                 ErrorText(errorCause?.let { friendly(it) })
             }
             HorizontalDivider()
+            if (isIn || mc.me.role.isLeader) LiveCallFor(c, mc) { it.groupId == g.id }
             if (isIn || mc.me.role.isLeader) {
                 ChatView(c, s, parent = c.groupChat(mc.church.id, g.id), emptyText = tr("Say hello to your group 👋", "உங்கள் குழுவுக்கு வணக்கம் சொல்லுங்கள் 👋"))
             } else Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -1062,10 +1067,15 @@ private fun MemberPastorPage(c: Community, mc: MyChurch, s: Settings) {
         scope.launch { runCatching { c.postRequest(mc.church.id, text, pastorOnly) }.onFailure { errorCause = it }; writing = false; reload++ }
     }
     openRequest?.let { r -> RequestOverlay(c, mc, r, s, onBack = { openRequest = null; reload++ }) }
-    if (chat) Overlay(tr("Pastor", "போதகர்"), mc.church.name, onBack = { chat = false }) {
+    if (chat) Overlay(tr("Pastor", "போதகர்"), mc.church.name, onBack = { chat = false }, actions = {
+        CallActions { video -> scope.launch { runCatching { startCall(c, mc.church.id, c.myName, video, threadUid = c.uid) }.onFailure { errorCause = it } } }
+    }) {
+        Column(Modifier.fillMaxSize()) {
+        LiveCallFor(c, mc) { it.threadUid == c.uid }
         ChatView(c, s, parent = c.threadPath(mc.church.id, c.uid),
             emptyText = tr("Write to your pastor. Only the pastor and church leaders can read this.", "உங்கள் போதகருக்கு எழுதுங்கள். போதகரும் திருச்சபைத் தலைவர்களும் மட்டுமே இதைப் படிக்க முடியும்."),
             onSend = { t -> c.sendDirect(mc.church.id, c.uid, t) })
+        }
     }
 }
 
@@ -1232,8 +1242,14 @@ private fun LeaderInbox(c: Community, mc: MyChurch, s: Settings) {
     }
     openRequest?.let { r -> RequestOverlay(c, mc, r, s, onBack = { openRequest = null; reload++ }) }
     openThread?.let { t ->
-        Overlay(t.memberName, tr("Private chat", "தனிப்பட்ட அரட்டை"), onBack = { openThread = null; reload++ }) {
-            ChatView(c, s, parent = c.threadPath(mc.church.id, t.memberUid), onSend = { msg -> c.sendDirect(mc.church.id, t.memberUid, msg, t.memberName) })
+        val scope = rememberCoroutineScope()
+        Overlay(t.memberName, tr("Private chat", "தனிப்பட்ட அரட்டை"), onBack = { openThread = null; reload++ }, actions = {
+            CallActions { video -> scope.launch { runCatching { startCall(c, mc.church.id, t.memberName, video, threadUid = t.memberUid) }.onFailure { errorCause = it } } }
+        }) {
+            Column(Modifier.fillMaxSize()) {
+                LiveCallFor(c, mc) { it.threadUid == t.memberUid }
+                ChatView(c, s, parent = c.threadPath(mc.church.id, t.memberUid), onSend = { msg -> c.sendDirect(mc.church.id, t.memberUid, msg, t.memberName) })
+            }
         }
     }
 }

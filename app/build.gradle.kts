@@ -14,6 +14,7 @@ android {
         targetSdk = 36
         // CI passes the GitHub run number so every build can be installed over the previous one.
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         versionName = "1.1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
     }
 
@@ -76,6 +77,9 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("com.pierfrancescosoffritti.androidyoutubeplayer:core:13.1.0")
     implementation("androidx.credentials:credentials:1.5.0")
+    // Agora: core audio/video calling + AI noise suppression only (the full SDK adds many unused extensions).
+    implementation("io.agora.rtc:full-rtc-basic:4.6.4")
+    implementation("io.agora.rtc:ains:4.6.4")
     implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     debugImplementation("androidx.compose.ui:ui-tooling")

@@ -1,6 +1,8 @@
 package com.biblewordings.app.platform
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -96,6 +98,21 @@ class IosPlatform : PlatformServices {
         // Stage 3 adds the in-app player; for now the screen offers "Watch on YouTube".
         LaunchedEffect(id) { onError() }
         Box(modifier.background(Color.Black))
+    }
+
+    @Composable
+    override fun CallView(
+        appId: String, channel: String, participant: Int, video: Boolean,
+        names: Map<Int, String>, myName: String, canEndForAll: Boolean,
+        onLeave: () -> Unit, onEndForAll: () -> Unit,
+    ) {
+        // In-app calls on iPhone come with the iPhone release; meeting links already work.
+        androidx.compose.foundation.layout.Column(
+            Modifier.background(Color.Black).padding(24.dp),
+        ) {
+            androidx.compose.material3.Text("Calls inside the app are coming to iPhone soon.", color = Color.White)
+            androidx.compose.material3.TextButton(onClick = onLeave) { androidx.compose.material3.Text("Close") }
+        }
     }
 
     @Composable override fun Immersive(on: Boolean) {}

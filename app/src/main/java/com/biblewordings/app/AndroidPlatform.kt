@@ -230,6 +230,29 @@ class AndroidPlatform(private val app: Context) : PlatformServices {
 
     override fun exitApp() { activity?.finish() }
 
+    override fun requestCallPermissions(video: Boolean, onResult: (Boolean) -> Unit) {
+        val need = buildList {
+            add(Manifest.permission.RECORD_AUDIO)
+            if (video) add(Manifest.permission.CAMERA)
+            if (Build.VERSION.SDK_INT >= 31) add(Manifest.permission.BLUETOOTH_CONNECT)
+        }
+        val missing = need.filter { ContextCompat.checkSelfPermission(app, it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isEmpty()) return onResult(true)
+        val act = activity ?: return onResult(false)
+        act.askPermissions(missing.toTypedArray()) {
+            // Bluetooth is optional (headsets); the call needs the microphone, and the camera for video.
+            onResult(need.filter { it != Manifest.permission.BLUETOOTH_CONNECT }
+                .all { p -> ContextCompat.checkSelfPermission(app, p) == PackageManager.PERMISSION_GRANTED })
+        }
+    }
+
+    @Composable
+    override fun CallView(
+        appId: String, channel: String, participant: Int, video: Boolean,
+        names: Map<Int, String>, myName: String, canEndForAll: Boolean,
+        onLeave: () -> Unit, onEndForAll: () -> Unit,
+    ) = com.biblewordings.app.call.AgoraCallScreen(appId, channel, participant, video, names, myName, canEndForAll, onLeave, onEndForAll)
+
     override fun syncCommunityChecks(enabled: Boolean) = com.biblewordings.app.notify.CommunityWorker.schedule(app, enabled)
 
     /** Google sign-in through Android's Credential Manager; returns a Google ID token. */

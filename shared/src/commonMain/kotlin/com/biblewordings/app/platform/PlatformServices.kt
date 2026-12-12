@@ -48,6 +48,20 @@ interface PlatformServices {
     fun googleSignIn(webClientId: String, onResult: (idToken: String?, error: String?) -> Unit) =
         onResult(null, "Google sign-in is not available on this device yet")
 
+    /** Asks for the microphone (and camera for video) before a call. */
+    fun requestCallPermissions(video: Boolean, onResult: (Boolean) -> Unit) = onResult(false)
+
+    /**
+     * The live call itself (video tiles or voice avatars, plus mute / camera / speaker / leave).
+     * [participant] is this person's id in the call; [names] maps others' ids to names.
+     */
+    @Composable
+    fun CallView(
+        appId: String, channel: String, participant: Int, video: Boolean,
+        names: Map<Int, String>, myName: String, canEndForAll: Boolean,
+        onLeave: () -> Unit, onEndForAll: () -> Unit,
+    )
+
     /** Turns background checks for church news on or off. */
     fun syncCommunityChecks(enabled: Boolean) {}
 
