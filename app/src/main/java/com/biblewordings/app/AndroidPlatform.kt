@@ -248,10 +248,10 @@ class AndroidPlatform(private val app: Context) : PlatformServices {
 
     @Composable
     override fun CallView(
-        appId: String, channel: String, participant: Int, video: Boolean,
+        appId: String, channel: String, title: String, participant: Int, video: Boolean,
         names: Map<Int, String>, myName: String, canEndForAll: Boolean,
         onLeave: () -> Unit, onEndForAll: () -> Unit,
-    ) = com.biblewordings.app.call.AgoraCallScreen(appId, channel, participant, video, names, myName, canEndForAll, onLeave, onEndForAll)
+    ) = com.biblewordings.app.call.AgoraCallScreen(appId, channel, title, participant, video, names, myName, canEndForAll, onLeave, onEndForAll)
 
     override fun syncCommunityChecks(enabled: Boolean) = com.biblewordings.app.notify.CommunityWorker.schedule(app, enabled)
 

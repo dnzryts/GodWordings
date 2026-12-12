@@ -1,5 +1,6 @@
 package com.biblewordings.app.call
 
+import androidx.compose.ui.text.style.TextAlign
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -96,7 +97,7 @@ private class CallState(ctx: Context, appId: String, private val video: Boolean)
             main.post {
                 error = when (err) {
                     Constants.ERR_INVALID_APP_ID -> "Calls are not set up correctly (App ID)."
-                    Constants.ERR_INVALID_TOKEN, Constants.ERR_TOKEN_EXPIRED -> "The call service needs a security token. Ask the app developer to switch the Agora project to testing mode."
+                    Constants.ERR_INVALID_TOKEN, Constants.ERR_TOKEN_EXPIRED -> "Calls can't connect yet: the call service needs a security token. The app developer needs to finish setting up calls."
                     else -> null
                 } ?: error
             }
@@ -133,7 +134,7 @@ private class CallState(ctx: Context, appId: String, private val video: Boolean)
 /** Full-screen audio or video call. */
 @Composable
 fun AgoraCallScreen(
-    appId: String, channel: String, participant: Int, video: Boolean,
+    appId: String, channel: String, title: String, participant: Int, video: Boolean,
     names: Map<Int, String>, myName: String, canEndForAll: Boolean,
     onLeave: () -> Unit, onEndForAll: () -> Unit,
 ) {
@@ -158,12 +159,14 @@ fun AgoraCallScreen(
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             // Header
             Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (title.isNotBlank()) Text(title, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center)
                 Text(
                     if (!state.joined) "Connecting…" else if (state.remote.isEmpty()) "Waiting for others to join…"
                     else "${people.size} in call",
                     color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelLarge,
                 )
-                state.error?.let { Text(it, color = Color(0xFFFF9A9A), style = MaterialTheme.typography.bodySmall) }
+                state.error?.let { Text(it, color = Color(0xFFFF9A9A), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp)) }
             }
 
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp)) {

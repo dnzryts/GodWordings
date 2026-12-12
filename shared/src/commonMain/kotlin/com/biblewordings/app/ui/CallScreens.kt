@@ -1,6 +1,7 @@
 package com.biblewordings.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -233,15 +234,15 @@ private fun CallWindow(churchId: String, call: Call, lang: Lang, onClose: () -> 
                     Button(onClick = onClose) { Text(pick(lang, "Close", "மூடு")) }
                 }
                 true -> platform.CallView(
-                    appId = CommunityHub.config?.agoraAppId.orEmpty(), channel = call.channel, participant = participant,
+                    appId = CommunityHub.config?.agoraAppId.orEmpty(), channel = call.channel, title = call.title, participant = participant,
                     video = call.video, names = names, myName = c.myName, canEndForAll = canEnd,
                     onLeave = onClose,
                     onEndForAll = { scope.launch { runCatching { c.endCall(churchId, call.id) }; onClose() } },
                 )
             }
-            Text(
+            if (allowed != true) Text(
                 call.title, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 40.dp),
+                modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 16.dp),
             )
         }
     }

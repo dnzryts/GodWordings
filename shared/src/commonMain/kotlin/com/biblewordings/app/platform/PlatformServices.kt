@@ -57,7 +57,7 @@ interface PlatformServices {
      */
     @Composable
     fun CallView(
-        appId: String, channel: String, participant: Int, video: Boolean,
+        appId: String, channel: String, title: String, participant: Int, video: Boolean,
         names: Map<Int, String>, myName: String, canEndForAll: Boolean,
         onLeave: () -> Unit, onEndForAll: () -> Unit,
     )
