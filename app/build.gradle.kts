@@ -27,6 +27,9 @@ android {
         // CI passes the GitHub run number so every build can be installed over the previous one.
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "1.1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+        // Agora App Certificate for call tokens. Comes from the AGORA_APP_CERTIFICATE GitHub secret at build
+        // time and is never committed (the repository is public). Without it, calls only work on App-ID-only projects.
+        buildConfigField("String", "AGORA_APP_CERTIFICATE", "\"" + (System.getenv("AGORA_APP_CERTIFICATE") ?: "").trim() + "\"")
     }
 
     // Signing (developer: Dinesh Kumar).
@@ -66,7 +69,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
 }
 
 dependencies {

@@ -61,6 +61,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.biblewordings.app.BuildConfig
+import com.biblewordings.app.call.token.RtcTokenBuilder2
 import io.agora.rtc2.ChannelMediaOptions
 import io.agora.rtc2.Constants
 import io.agora.rtc2.IRtcEngineEventHandler
@@ -72,7 +74,19 @@ private val CallBg = Color(0xFF0B1420)
 private val Tile = Color(0xFF1B2A3A)
 
 /** Holds one Agora engine for the life of the call screen and mirrors its events as Compose state. */
-private class CallState(ctx: Context, appId: String, private val video: Boolean) {
+private class CallState(ctx: Context, private val appId: String, private val video: Boolean) {
+    private var channelName = ""
+    private var myUid = 0
+
+    /** A call token for this channel and person (null when the build has no App Certificate). */
+    fun token(): String? {
+        val cert = BuildConfig.AGORA_APP_CERTIFICATE
+        if (cert.isBlank()) return null
+        return runCatching {
+            RtcTokenBuilder2().buildTokenWithUid(appId, cert, channelName, myUid, RtcTokenBuilder2.Role.ROLE_PUBLISHER, 24 * 3600, 24 * 3600)
+        }.getOrNull()?.takeIf { it.isNotEmpty() }
+    }
+
     private val main = Handler(Looper.getMainLooper())
     val remote = mutableStateListOf<Int>()
     val videoOn = mutableStateMapOf<Int, Boolean>()
@@ -82,6 +96,7 @@ private class CallState(ctx: Context, appId: String, private val video: Boolean)
 
     private val handler = object : IRtcEngineEventHandler() {
         override fun onJoinChannelSuccess(channel: String?, uid: Int, elapsed: Int) { main.post { joined = true } }
+        override fun onTokenPrivilegeWillExpire(expiring: String?) { this@CallState.token()?.let { engine?.renewToken(it) } }
         override fun onUserJoined(uid: Int, elapsed: Int) { main.post { if (uid !in remote) remote.add(uid) } }
         override fun onUserOffline(uid: Int, reason: Int) { main.post { remote.remove(uid); videoOn.remove(uid); speaking.remove(uid) } }
         override fun onRemoteVideoStateChanged(uid: Int, state: Int, reason: Int, elapsed: Int) {
@@ -97,7 +112,9 @@ private class CallState(ctx: Context, appId: String, private val video: Boolean)
             main.post {
                 error = when (err) {
                     Constants.ERR_INVALID_APP_ID -> "Calls are not set up correctly (App ID)."
-                    Constants.ERR_INVALID_TOKEN, Constants.ERR_TOKEN_EXPIRED -> "Calls can't connect yet: the call service needs a security token. The app developer needs to finish setting up calls."
+                    Constants.ERR_INVALID_TOKEN, Constants.ERR_TOKEN_EXPIRED ->
+                        if (BuildConfig.AGORA_APP_CERTIFICATE.isBlank()) "Calls can't connect yet: the call service needs a security token. The app developer needs to finish setting up calls."
+                        else "The call service didn't accept this app's security token. The app developer should check the Agora App Certificate."
                     else -> null
                 } ?: error
             }
@@ -110,6 +127,7 @@ private class CallState(ctx: Context, appId: String, private val video: Boolean)
 
     fun join(channel: String, uid: Int) {
         val e = engine ?: return
+        channelName = channel; myUid = uid
         e.enableAudioVolumeIndication(400, 3, true)
         if (video) { e.enableVideo(); e.startPreview() } else e.disableVideo()
         val opts = ChannelMediaOptions().apply {
@@ -121,7 +139,7 @@ private class CallState(ctx: Context, appId: String, private val video: Boolean)
             autoSubscribeVideo = video
         }
         e.setDefaultAudioRoutetoSpeakerphone(video)
-        val r = e.joinChannel(null, channel, uid, opts)
+        val r = e.joinChannel(token(), channel, uid, opts)
         if (r < 0) error = "Couldn't join the call (code $r)."
     }
 

@@ -39,7 +39,10 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-        run: ./gradlew assembleRelease bundleRelease --stacktrace
+          AGORA_APP_CERTIFICATE: ${{ secrets.AGORA_APP_CERTIFICATE }}
+        run: |
+          if [ -z "$AGORA_APP_CERTIFICATE" ]; then echo "AGORA_APP_CERTIFICATE secret not set - in-app calls will only work on App-ID-only Agora projects"; fi
+          ./gradlew assembleRelease bundleRelease --stacktrace
 
       - name: Collect outputs
         run: |
