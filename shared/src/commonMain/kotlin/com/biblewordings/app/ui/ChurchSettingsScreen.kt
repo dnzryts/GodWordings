@@ -117,8 +117,9 @@ internal fun ChurchSettingsOverlay(c: Community, mc: MyChurch, s: Settings, onCl
                 }
             }
             item {
+                val sunday = tr("Sunday worship", "ஞாயிறு ஆராதனை")
                 OutlinedButton(onClick = {
-                    editing = ChurchService(id = Time.nowMillis(), title = tr("Sunday worship", "ஞாயிறு ஆராதனை"), days = setOf(7),
+                    editing = ChurchService(id = Time.nowMillis(), title = sunday, days = setOf(7),
                         church = name, address = info.address, mapUrl = info.mapUrl)
                 }) { Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text(tr("Add service time", "ஆராதனை நேரம் சேர்")) }
             }
