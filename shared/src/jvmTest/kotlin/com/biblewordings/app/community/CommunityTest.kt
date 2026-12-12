@@ -108,11 +108,36 @@ class CommunityTest {
         denied { outsider.messages(outsider.threadPath(cid, member.uid)) }
         assertEquals(2, leader.messages(leader.threadPath(cid, member.uid)).size) // leaders help the pastor
 
+        // Prayer meetings: church-wide and for the cell only.
+        val start = Clock.System.now() + kotlin.time.Duration.parse("2h")
+        denied { member.saveMeeting(cid, null, "My meeting", "", start, 60, "", true, false, "") }
+        val churchMeeting = pastor.saveMeeting(cid, null, "Friday prayer", "Join online", start, 60, "https://meet.google.com/abc-defg-hij", false, true, "")
+        val cellMeeting = leader.saveMeeting(cid, null, "North cell prayer", "", start, 45, "", true, false, g.id)
+        assertEquals(setOf(churchMeeting.id, cellMeeting.id), member.upcomingMeetings(cid, member.myChurches().single().me).map { it.id }.toSet())
+        val outsiderAsMember = Member(outsider.uid, "Otto", Role.MEMBER, null, emptyList())
+        assertTrue(outsider.upcomingMeetings(cid, outsiderAsMember).isEmpty())
+
+        // Live calls: the in-app cell meeting, a group call, and a private call with the pastor.
+        val meetingCall = member.meetingCall(cid, cellMeeting)
+        assertEquals(cellMeeting.channel, meetingCall.channel)
+        member.inCall(cid, meetingCall.id, 4242)
+        assertEquals("Mary", leader.getCall(cid, meetingCall.id)!!.names[4242])
+        denied { outsider.startCall(cid, "Hijack", video = true) }
+        denied { member.startCall(cid, "Church-wide", video = false) }
+        val privateCall = member.startCall(cid, "Mary", video = true, threadUid = member.uid)
+        val pastorSees = pastor.liveCalls(cid, pastor.myChurches().single().me).map { it.id }
+        assertTrue(privateCall.id in pastorSees && meetingCall.id in pastorSees, "$pastorSees")
+        val memberMe = member.myChurches().single().me
+        assertEquals(setOf(meetingCall.id, privateCall.id), member.liveCalls(cid, memberMe).map { it.id }.toSet())
+        member.endCall(cid, privateCall.id)
+        assertEquals(listOf(meetingCall.id), member.liveCalls(cid, memberMe).map { it.id })
+
         // Alerts for notifications.
         val memberAlerts = member.alerts(since).map { it.kind }
         assertTrue(Alert.Kind.ANNOUNCEMENT in memberAlerts, "$memberAlerts")
         assertTrue(Alert.Kind.REPLY in memberAlerts, "$memberAlerts")
         assertTrue(Alert.Kind.DIRECT in memberAlerts, "$memberAlerts")
+        assertTrue(Alert.Kind.MEETING in memberAlerts, "$memberAlerts")
         member.sendDirect(cid, member.uid, "Thursday works, thank you!")
         val pastorAlerts = pastor.alerts(since).map { it.kind }
         assertTrue(Alert.Kind.REQUEST in pastorAlerts, "$pastorAlerts")

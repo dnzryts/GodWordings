@@ -3,6 +3,7 @@ package com.biblewordings.app.community
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.minutes
 
 enum class Role(val code: String) {
     PASTOR("pastor"), LEADER("leader"), MEMBER("member");
@@ -43,8 +44,33 @@ data class PrayerRequest(
 /** A member's private conversation with the pastoral team; the id is the member's uid. */
 data class Thread(val memberUid: String, val memberName: String, val lastText: String, val lastAt: Instant?, val lastFrom: String)
 
+/** A scheduled prayer meeting: an outside link (Meet/Zoom/WhatsApp) or a call inside the app. */
+data class Meeting(
+    val id: String, val title: String, val description: String,
+    val startsAt: Instant?, val durationMin: Int,
+    val link: String, val inApp: Boolean, val video: Boolean,
+    val groupId: String, val channel: String,
+    val createdBy: String, val createdByName: String, val createdAt: Instant? = null,
+)
+
+/**
+ * A live audio/video call. Church-wide when [groupId] and [threadUid] are empty, a group call
+ * when [groupId] is set, or a private call with the pastoral team when [threadUid] is set.
+ * [names] maps call participant ids ("u123") to names. [aliveAt] is refreshed while anyone is in it.
+ */
+data class Call(
+    val id: String, val title: String, val channel: String, val video: Boolean,
+    val groupId: String, val threadUid: String,
+    val startedBy: String, val startedByName: String,
+    val startedAt: Instant?, val aliveAt: Instant?, val active: Boolean,
+    val names: Map<Int, String>,
+) {
+    /** Active and someone was in it within the last few minutes. */
+    fun isLive(now: Instant) = active && (aliveAt ?: Instant.DISTANT_PAST) > now - 3.minutes
+}
+
 data class Alert(val churchId: String, val kind: Kind, val title: String, val text: String, val at: Instant) {
-    enum class Kind { ANNOUNCEMENT, GROUP, REQUEST, REPLY, DIRECT }
+    enum class Kind { ANNOUNCEMENT, GROUP, REQUEST, REPLY, DIRECT, MEETING }
 }
 
 /**
@@ -245,6 +271,91 @@ class Community(val auth: FireAuth, private val db: FireStore) {
         return m
     }
 
+    // ---------------------------------------------------------------- prayer meetings
+
+    /** Meetings you can see: church-wide ones, your groups' ones (all of them for leaders). */
+    suspend fun meetings(churchId: String, me: Member): List<Meeting> {
+        val docs = if (me.role.isLeader) db.query("churches/$churchId", "meetings")
+        else (listOf("") + me.groups).flatMap { g ->
+            runCatching { db.query("churches/$churchId", "meetings", listOf(Where.Eq("groupId", g))) }.getOrDefault(emptyList())
+        }
+        return docs.map(::meeting).distinctBy { it.id }.sortedBy { it.startsAt }
+    }
+
+    /** Upcoming (or still running) meetings. */
+    suspend fun upcomingMeetings(churchId: String, me: Member): List<Meeting> {
+        val now = now()
+        return meetings(churchId, me).filter { m ->
+            val start = m.startsAt ?: return@filter false
+            start + m.durationMin.coerceAtLeast(15).minutes > now
+        }
+    }
+
+    suspend fun saveMeeting(
+        churchId: String, id: String?, title: String, description: String, startsAt: Instant, durationMin: Int,
+        link: String, inApp: Boolean, video: Boolean, groupId: String,
+    ): Meeting {
+        val fields = mapOf(
+            "title" to title.trim(), "description" to description.trim(), "startsAt" to startsAt, "durationMin" to durationMin,
+            "link" to link.trim(), "inApp" to inApp, "video" to video, "groupId" to groupId,
+        )
+        return if (id == null) meeting(db.create("churches/$churchId/meetings", fields + mapOf(
+            "channel" to newChannel(), "createdBy" to uid, "createdByName" to myName, "createdAt" to now(),
+        ))) else meeting(db.merge("churches/$churchId/meetings/$id", fields))
+    }
+
+    suspend fun deleteMeeting(churchId: String, id: String) = db.delete("churches/$churchId/meetings/$id")
+
+    // ---------------------------------------------------------------- live calls
+
+    private fun callPath(churchId: String, id: String) = "churches/$churchId/calls/$id"
+
+    /** Starts a call: church-wide (leaders), for a group, or privately with the pastor ([threadUid]). */
+    suspend fun startCall(churchId: String, title: String, video: Boolean, groupId: String = "", threadUid: String = ""): Call =
+        call(db.create("churches/$churchId/calls", callFields(title, newChannel(), video, groupId, threadUid) + mapOf(
+            "startedBy" to uid, "startedByName" to myName, "startedAt" to now(),
+        )))
+
+    /** Opens (or re-opens) the call that belongs to an in-app meeting. */
+    suspend fun meetingCall(churchId: String, m: Meeting): Call {
+        val path = callPath(churchId, m.id)
+        val existing = runCatching { db.get(path) }.getOrNull()
+        val fields = callFields(m.title, m.channel.ifBlank { newChannel() }, m.video, m.groupId, "")
+        return if (existing == null) call(db.create("churches/$churchId/calls", fields + mapOf(
+            "startedBy" to uid, "startedByName" to myName, "startedAt" to now(),
+        ), id = m.id))
+        else call(db.merge(path, mapOf("active" to true, "aliveAt" to now())))
+    }
+
+    private fun callFields(title: String, channel: String, video: Boolean, groupId: String, threadUid: String) = mapOf(
+        "title" to title.trim(), "channel" to channel, "video" to video, "groupId" to groupId, "threadUid" to threadUid,
+        "active" to true, "aliveAt" to now(),
+    )
+
+    suspend fun getCall(churchId: String, id: String): Call? = db.get(callPath(churchId, id))?.let(::call)
+
+    /** Says you're in the call (with your participant id) and keeps it marked live. */
+    suspend fun inCall(churchId: String, id: String, participant: Int) {
+        db.merge(callPath(churchId, id), mapOf("names.u$participant" to myName, "aliveAt" to now()))
+    }
+
+    suspend fun endCall(churchId: String, id: String) {
+        db.merge(callPath(churchId, id), mapOf("active" to false))
+    }
+
+    /** Live calls you can join in this church. */
+    suspend fun liveCalls(churchId: String, me: Member): List<Call> {
+        val active = Where.Eq("active", true)
+        val docs = if (me.role.isLeader) db.query("churches/$churchId", "calls", listOf(active))
+        else buildList {
+            runCatching { addAll(db.query("churches/$churchId", "calls", listOf(active, Where.Eq("groupId", ""), Where.Eq("threadUid", "")))) }
+            me.groups.forEach { g -> runCatching { addAll(db.query("churches/$churchId", "calls", listOf(active, Where.Eq("groupId", g)))) } }
+            runCatching { addAll(db.query("churches/$churchId", "calls", listOf(active, Where.Eq("threadUid", uid)))) }
+        }
+        val now = now()
+        return docs.map(::call).distinctBy { it.id }.filter { it.isLive(now) }.sortedByDescending { it.startedAt }
+    }
+
     // ---------------------------------------------------------------- alerts for notifications
 
     /** Things other people posted after [since] that this person should hear about. */
@@ -271,6 +382,13 @@ class Community(val auth: FireAuth, private val db: FireStore) {
             runCatching {
                 myRequests(cid).filter { (it.lastReplyAt ?: Instant.DISTANT_PAST) > since && it.lastReplyFrom != uid }.forEach {
                     out += Alert(cid, Alert.Kind.REPLY, mc.church.name, it.text, it.lastReplyAt ?: since)
+                }
+            }
+            runCatching {
+                meetings(cid, mc.me).filter { m ->
+                    m.createdBy != uid && (m.createdAt ?: Instant.DISTANT_PAST) > since
+                }.forEach { m ->
+                    out += Alert(cid, Alert.Kind.MEETING, m.title, m.description.ifBlank { mc.church.name }, since)
                 }
             }
             if (mc.me.role.isLeader) {
@@ -301,10 +419,24 @@ class Community(val auth: FireAuth, private val db: FireStore) {
     private fun message(d: Doc) = Message(d.id, d.str("uid"), d.str("name"), d.str("text"), d.time("createdAt"))
     private fun request(d: Doc) = PrayerRequest(d.id, d.str("uid"), d.str("name"), d.str("text"), d.bool("pastorOnly"),
         RequestStatus.of(d.str("status")), d.time("createdAt"), d.time("lastReplyAt"), d.str("lastReplyFrom"))
+    private fun meeting(d: Doc) = Meeting(
+        d.id, d.str("title"), d.str("description"), d.time("startsAt"), d.long("durationMin").toInt().takeIf { it > 0 } ?: 60,
+        d.str("link"), d.bool("inApp"), d.bool("video"), d.str("groupId"), d.str("channel"), d.str("createdBy"), d.str("createdByName"), d.time("createdAt"),
+    )
+    @Suppress("UNCHECKED_CAST")
+    private fun call(d: Doc) = Call(
+        d.id, d.str("title"), d.str("channel"), d.bool("video"), d.str("groupId"), d.str("threadUid"),
+        d.str("startedBy"), d.str("startedByName"), d.time("startedAt"), d.time("aliveAt"), d.bool("active"),
+        ((d.fields["names"] as? Map<String, Any?>) ?: emptyMap()).mapNotNull { (k, v) ->
+            k.removePrefix("u").toIntOrNull()?.let { it to (v as? String ?: "") }
+        }.toMap(),
+    )
     private fun thread(d: Doc) = Thread(d.id, d.str("memberName"), d.str("lastText"), d.time("lastAt"), d.str("lastFrom"))
 
     companion object {
         private const val CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
         fun newCode() = (1..6).map { CODE_CHARS[Random.nextInt(CODE_CHARS.length)] }.joinToString("")
+        /** Hard-to-guess call room name. */
+        fun newChannel() = "bw_" + (1..24).map { "abcdefghijkmnpqrstuvwxyz23456789"[Random.nextInt(32)] }.joinToString("")
     }
 }

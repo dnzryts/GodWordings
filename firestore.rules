@@ -88,6 +88,34 @@ service cloud.firestore {
         }
       }
 
+      // Scheduled prayer meetings, for the whole church (groupId '') or one group.
+      match /meetings/{mid} {
+        function visible(d) { return d.groupId == '' || isLeader(cid) || inGroup(cid, d.groupId); }
+        function leadsGroup(gid) {
+          return gid != '' && get(/databases/$(db)/documents/churches/$(cid)/groups/$(gid)).data.leaderUid == me();
+        }
+        allow read: if isMember(cid) && visible(resource.data);
+        allow create: if isMember(cid) && request.resource.data.createdBy == me() && shortText('title', 200) &&
+          (isLeader(cid) || leadsGroup(request.resource.data.groupId));
+        allow update, delete: if isLeader(cid) || (isMember(cid) && resource.data.createdBy == me());
+      }
+
+      // Live calls: church-wide, a group's, or one member with the pastoral team (threadUid).
+      match /calls/{callId} {
+        function canJoin(d) {
+          return isMember(cid) && (
+            (d.threadUid == '' && (d.groupId == '' || isLeader(cid) || inGroup(cid, d.groupId))) ||
+            (d.threadUid != '' && (isLeader(cid) || d.threadUid == me())));
+        }
+        allow read: if canJoin(resource.data);
+        // Anyone in a group may start its call; church-wide calls need a leader or a scheduled meeting.
+        allow create: if canJoin(request.resource.data) && request.resource.data.startedBy == me() && (
+          request.resource.data.threadUid != '' || request.resource.data.groupId != '' || isLeader(cid) ||
+          exists(/databases/$(db)/documents/churches/$(cid)/meetings/$(callId)));
+        allow update: if canJoin(resource.data) && unchanged('groupId') && unchanged('threadUid') && unchanged('channel');
+        allow delete: if isLeader(cid) || resource.data.startedBy == me();
+      }
+
       // Private chat between one member ({uid}) and the pastoral team.
       match /threads/{uid} {
         allow read, write: if isLeader(cid) || (isMember(cid) && uid == me());

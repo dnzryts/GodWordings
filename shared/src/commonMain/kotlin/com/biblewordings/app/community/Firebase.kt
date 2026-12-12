@@ -199,10 +199,27 @@ class FireStore(private val cfg: FirebaseConfig, private val http: HttpClient, p
         return decodeDoc(http.post(url) { authed(); json(fieldsBody(fields)) }.jsonOrThrow().jsonObject)
     }
 
-    /** Writes only the given fields, creating the document if needed. */
+    /**
+     * Writes only the given fields, creating the document if needed.
+     * A key like "names.u12" sets one entry inside the map field "names".
+     */
     suspend fun merge(path: String, fields: Map<String, Any?>): Doc {
         val mask = fields.keys.joinToString("&") { "updateMask.fieldPaths=${it.encodeURLParameter()}" }
-        return decodeDoc(http.patch("$base/$path?$mask") { authed(); json(fieldsBody(fields)) }.jsonOrThrow().jsonObject)
+        return decodeDoc(http.patch("$base/$path?$mask") { authed(); json(fieldsBody(nest(fields))) }.jsonOrThrow().jsonObject)
+    }
+
+    private fun nest(fields: Map<String, Any?>): Map<String, Any?> {
+        val out = mutableMapOf<String, Any?>()
+        for ((k, v) in fields) {
+            val parts = k.split('.')
+            var m = out
+            for (p in parts.dropLast(1)) {
+                @Suppress("UNCHECKED_CAST")
+                m = m.getOrPut(p) { mutableMapOf<String, Any?>() } as MutableMap<String, Any?>
+            }
+            m[parts.last()] = v
+        }
+        return out
     }
 
     suspend fun delete(path: String) { http.delete("$base/$path") { authed() }.jsonOrThrow() }
