@@ -31,6 +31,7 @@ class CommunityWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
                 Alert.Kind.REQUEST -> "🙏 " + pick(lang, "Prayer request", "ஜெப விண்ணப்பம்") + " · "
                 Alert.Kind.REPLY -> "🙏 " + pick(lang, "Your pastor replied", "போதகர் பதில் அளித்தார்") + " · "
                 Alert.Kind.DIRECT -> "✉️ "
+                Alert.Kind.MEETING -> "📅 " + pick(lang, "Prayer meeting", "ஜெபக் கூட்டம்") + " · "
             }
             Notifications.show(ctx, NOTIFY_BASE + (i + a.at.epochSeconds.toInt()) % 1000, Notifications.CH_COMMUNITY,
                 prefix + a.title, a.text, Tabs.SERMONS)

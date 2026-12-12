@@ -11,7 +11,20 @@ enum class Role(val code: String) {
     companion object { fun of(c: String) = entries.firstOrNull { it.code == c } ?: MEMBER }
 }
 
-data class Church(val id: String, val name: String, val city: String, val code: String, val ownerUid: String)
+data class Church(
+    val id: String, val name: String, val city: String, val code: String, val ownerUid: String,
+    /** Paid features are on until this time (set only by the app owner). */
+    val premiumUntil: Instant? = null,
+) {
+    val isPremium: Boolean get() = (premiumUntil ?: Instant.DISTANT_PAST) > Clock.System.now()
+}
+
+/** A pastor's request to switch on the paid features. */
+data class ActivationRequest(
+    val churchId: String, val churchName: String, val city: String,
+    val uid: String, val name: String, val email: String, val contact: String, val note: String,
+    val requestedAt: Instant?,
+)
 data class Member(val uid: String, val name: String, val role: Role, val joinedAt: Instant?, val groups: List<String>)
 data class MyChurch(val church: Church, val me: Member)
 
@@ -349,12 +362,35 @@ class Community(val auth: FireAuth, private val db: FireStore) {
         val docs = if (me.role.isLeader) db.query("churches/$churchId", "calls", listOf(active))
         else buildList {
             runCatching { addAll(db.query("churches/$churchId", "calls", listOf(active, Where.Eq("groupId", ""), Where.Eq("threadUid", "")))) }
-            me.groups.forEach { g -> runCatching { addAll(db.query("churches/$churchId", "calls", listOf(active, Where.Eq("groupId", g)))) } }
+            me.groups.forEach { g -> runCatching { addAll(db.query("churches/$churchId", "calls", listOf(active, Where.Eq("groupId", g), Where.Eq("threadUid", "")))) } }
             runCatching { addAll(db.query("churches/$churchId", "calls", listOf(active, Where.Eq("threadUid", uid)))) }
         }
         val now = now()
         return docs.map(::call).distinctBy { it.id }.filter { it.isLive(now) }.sortedByDescending { it.startedAt }
     }
+
+    // ---------------------------------------------------------------- paid plan
+
+    /** Pastor: ask the app owner to switch on group chat, prayer requests, pastor chat and calls. */
+    suspend fun requestActivation(church: Church, contact: String, note: String) {
+        db.merge("activation/${church.id}", mapOf(
+            "churchName" to church.name, "city" to church.city, "uid" to uid, "name" to myName,
+            "email" to (auth.session?.email ?: ""), "contact" to contact.trim(), "note" to note.trim(), "requestedAt" to now(),
+        ))
+    }
+
+    suspend fun activationRequest(churchId: String): ActivationRequest? = runCatching { db.get("activation/$churchId") }.getOrNull()?.let(::activation)
+
+    /** True for the app owner (a document admins/{uid} exists). */
+    suspend fun isAdmin(): Boolean = runCatching { db.get("admins/$uid") != null }.getOrDefault(false)
+
+    // Admin only:
+    suspend fun allChurches(): List<Church> = db.query("", "churches").map(::church).sortedBy { it.name.lowercase() }
+    suspend fun activationRequests(): List<ActivationRequest> = db.query("", "activation").map(::activation).sortedByDescending { it.requestedAt }
+    suspend fun setPremium(churchId: String, until: Instant?, plan: String) {
+        db.merge("churches/$churchId", mapOf("premiumUntil" to until, "plan" to plan))
+    }
+    suspend fun closeActivationRequest(churchId: String) = db.delete("activation/$churchId")
 
     // ---------------------------------------------------------------- alerts for notifications
 
@@ -411,7 +447,10 @@ class Community(val auth: FireAuth, private val db: FireStore) {
 
     // ---------------------------------------------------------------- mapping
 
-    private fun church(d: Doc) = Church(d.id, d.str("name"), d.str("city"), d.str("code"), d.str("ownerUid"))
+    private fun church(d: Doc) = Church(d.id, d.str("name"), d.str("city"), d.str("code"), d.str("ownerUid"), d.time("premiumUntil"))
+    private fun activation(d: Doc) = ActivationRequest(
+        d.id, d.str("churchName"), d.str("city"), d.str("uid"), d.str("name"), d.str("email"), d.str("contact"), d.str("note"), d.time("requestedAt"),
+    )
     private fun member(d: Doc) = Member(d.id, d.str("name"), Role.of(d.str("role")), d.time("joinedAt"), d.strings("groups"))
     private fun announcement(d: Doc) = Announcement(d.id, d.str("title"), d.str("body"), d.str("uid"), d.str("name"), d.time("createdAt"), d.bool("pinned"))
     private fun group(d: Doc) = Group(d.id, d.str("name"), d.str("description"), d.str("leaderUid"), d.str("leaderName"),

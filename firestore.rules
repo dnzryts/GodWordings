@@ -23,6 +23,24 @@ service cloud.firestore {
       return request.resource.data[field] is string && request.resource.data[field].size() <= max;
     }
     function unchanged(field) { return request.resource.data[field] == resource.data[field]; }
+    function unchangedOpt(field) { return request.resource.data.get(field, null) == resource.data.get(field, null); }
+
+    // The app owner (you) is an admin: add a document admins/{your account id} in the console.
+    function isAdmin() { return signedIn() && exists(/databases/$(db)/documents/admins/$(me())); }
+    // Paid features (group chat, prayer requests, chat with the pastor, calls) need an active plan.
+    function premium(cid) { return churchDoc(cid).data.get('premiumUntil', timestamp.value(0)) > request.time; }
+
+    match /admins/{uid} {
+      allow read: if signedIn() && me() == uid;
+      allow write: if false;
+    }
+
+    // A pastor asking for the paid features; one request per church.
+    match /activation/{cid} {
+      allow read: if isAdmin() || isPastor(cid);
+      allow create, update: if isPastor(cid) && request.resource.data.uid == me();
+      allow delete: if isAdmin();
+    }
 
     // Each person's own list of churches.
     match /users/{uid} {
@@ -33,7 +51,9 @@ service cloud.firestore {
       // Church name, city and join code (needed to find a church by its code).
       allow read: if signedIn();
       allow create: if signedIn() && request.resource.data.ownerUid == me() && shortText('name', 100);
-      allow update: if isPastor(cid) && unchanged('ownerUid') && unchanged('code');
+      // Pastors edit name/city; only the app owner changes the paid plan.
+      allow update: if (isPastor(cid) && unchanged('ownerUid') && unchanged('code') && unchangedOpt('premiumUntil') && unchangedOpt('plan'))
+        || isAdmin();
       allow delete: if signedIn() && resource.data.ownerUid == me();
 
       match /members/{uid} {
@@ -66,7 +86,7 @@ service cloud.firestore {
         match /messages/{mid} {
           allow read: if isLeader(cid) || inGroup(cid, gid);
           allow create: if request.resource.data.uid == me() && shortText('text', 4000) &&
-            (isLeader(cid) || inGroup(cid, gid));
+            (isLeader(cid) || inGroup(cid, gid)) && premium(cid);
           allow delete: if isLeader(cid) || resource.data.uid == me();
         }
       }
@@ -78,13 +98,13 @@ service cloud.firestore {
           return isPastor(cid) || (isLeader(cid) && r.pastorOnly == false) || (isMember(cid) && r.uid == me());
         }
         allow read: if canSee(resource.data);
-        allow create: if isMember(cid) && request.resource.data.uid == me() && shortText('text', 5000);
+        allow create: if isMember(cid) && request.resource.data.uid == me() && shortText('text', 5000) && premium(cid);
         allow update: if canSee(resource.data) && unchanged('uid') && unchanged('pastorOnly');
         allow delete: if isPastor(cid) || resource.data.uid == me();
 
         match /replies/{x} {
           allow read: if canSee(req());
-          allow create: if request.resource.data.uid == me() && shortText('text', 4000) && canSee(req());
+          allow create: if request.resource.data.uid == me() && shortText('text', 4000) && canSee(req()) && premium(cid);
         }
       }
 
@@ -109,7 +129,7 @@ service cloud.firestore {
         }
         allow read: if canJoin(resource.data);
         // Anyone in a group may start its call; church-wide calls need a leader or a scheduled meeting.
-        allow create: if canJoin(request.resource.data) && request.resource.data.startedBy == me() && (
+        allow create: if premium(cid) && canJoin(request.resource.data) && request.resource.data.startedBy == me() && (
           request.resource.data.threadUid != '' || request.resource.data.groupId != '' || isLeader(cid) ||
           exists(/databases/$(db)/documents/churches/$(cid)/meetings/$(callId)));
         allow update: if canJoin(resource.data) && unchanged('groupId') && unchanged('threadUid') && unchanged('channel');
@@ -118,11 +138,12 @@ service cloud.firestore {
 
       // Private chat between one member ({uid}) and the pastoral team.
       match /threads/{uid} {
-        allow read, write: if isLeader(cid) || (isMember(cid) && uid == me());
+        allow read: if isLeader(cid) || (isMember(cid) && uid == me());
+        allow write: if (isLeader(cid) || (isMember(cid) && uid == me())) && premium(cid);
         match /messages/{mid} {
           allow read: if isLeader(cid) || (isMember(cid) && uid == me());
           allow create: if request.resource.data.uid == me() && shortText('text', 4000) &&
-            (isLeader(cid) || (isMember(cid) && uid == me()));
+            (isLeader(cid) || (isMember(cid) && uid == me())) && premium(cid);
         }
       }
     }

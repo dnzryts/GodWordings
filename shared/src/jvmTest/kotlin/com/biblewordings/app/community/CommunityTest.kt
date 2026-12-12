@@ -1,6 +1,11 @@
 package com.biblewordings.app.community
 
 import io.ktor.client.HttpClient
+import io.ktor.client.request.header
+import io.ktor.client.request.patch
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.Clock
 import kotlin.test.Test
@@ -27,6 +32,15 @@ class CommunityTest {
     private suspend fun user(name: String): Community = client().also {
         it.auth.signUp("$name.$run@example.com", "secret123", name.replaceFirstChar { c -> c.uppercase() })
         it.saveProfile(name.replaceFirstChar { c -> c.uppercase() })
+    }
+
+    /** Emulator only: write admins/{uid} bypassing rules (like adding it in the Firebase console). */
+    private suspend fun makeAdmin(uid: String) {
+        http.patch("${cfg.firestoreHost}/v1/projects/${cfg.projectId}/databases/(default)/documents/admins/$uid") {
+            header("Authorization", "Bearer owner")
+            contentType(ContentType.Application.Json)
+            setBody("""{"fields":{"name":{"stringValue":"Test admin"}}}""")
+        }
     }
 
     private suspend fun denied(block: suspend () -> Unit) {
@@ -56,6 +70,23 @@ class CommunityTest {
         assertEquals(Role.MEMBER, member.join(found).me.role)
         leader.join(found)
         assertEquals(listOf(cid), member.myChurches().map { it.church.id })
+
+        // Paid features are off until the app owner activates the church.
+        denied { member.postRequest(cid, "Before activation", pastorOnly = true) }
+        denied { pastor.startCall(cid, "Before activation", video = false) }
+        denied { member.requestActivation(mc.church, "", "") }
+        pastor.requestActivation(mc.church, "+65 8123 4567", "Please activate for our church")
+        denied { pastor.setPremium(cid, Clock.System.now() + kotlin.time.Duration.parse("365d"), "yearly") }
+        pastor.updateChurch(cid, "Grace Church", "Singapore")
+        val admin = user("admin")
+        makeAdmin(admin.uid)
+        assertTrue(admin.isAdmin())
+        assertTrue(!pastor.isAdmin())
+        assertEquals(cid, admin.activationRequests().first { it.churchId == cid }.churchId)
+        assertTrue(admin.allChurches().any { it.id == cid })
+        admin.setPremium(cid, Clock.System.now() + kotlin.time.Duration.parse("30d"), "monthly")
+        admin.closeActivationRequest(cid)
+        assertTrue(pastor.myChurches().single().church.isPremium)
 
         // Nobody can make themselves pastor or join as one.
         denied { outsider.auth.let { FireStore(cfg, http, it) }.create("churches/$cid/members", mapOf("name" to "x", "role" to "pastor"), id = outsider.uid) }
