@@ -20,6 +20,7 @@ object Notifications {
     const val CH_CHURCH = "church_service"
     const val CH_VIDEOS = "new_videos"
     const val CH_COMMUNITY = "church_community"
+    const val CH_RING = "incoming_calls"
     const val EXTRA_OPEN_TAB = "open_tab"
 
     fun createChannels(context: Context) {
@@ -38,6 +39,18 @@ object Notifications {
         )
         nm.createNotificationChannel(
             NotificationChannel(CH_COMMUNITY, "Church news & messages / சபை செய்திகள்", NotificationManager.IMPORTANCE_HIGH)
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CH_RING, "Incoming calls / வரும் அழைப்புகள்", NotificationManager.IMPORTANCE_HIGH).apply {
+                setSound(
+                    android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE),
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
+                )
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 800, 600, 800, 600, 800)
+            }
         )
     }
 
@@ -64,5 +77,26 @@ object Notifications {
         try {
             NotificationManagerCompat.from(context).notify(id, n)
         } catch (_: SecurityException) { }
+    }
+
+    /** A ringing call notification: rings and opens the call screen; disappears after 45 seconds. */
+    fun showCall(context: Context, id: Int, title: String, text: String) {
+        if (!canPost(context)) return
+        val intent = Intent(context, MainActivity::class.java)
+            .putExtra(EXTRA_OPEN_TAB, com.biblewordings.app.ui.Tabs.SERMONS)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val pi = PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val n = NotificationCompat.Builder(context, CH_RING)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setContentIntent(pi)
+            .setFullScreenIntent(pi, true)
+            .setTimeoutAfter(45_000)
+            .setAutoCancel(true)
+            .build()
+        try { NotificationManagerCompat.from(context).notify(id, n) } catch (_: SecurityException) { }
     }
 }

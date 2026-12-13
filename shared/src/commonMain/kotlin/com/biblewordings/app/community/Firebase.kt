@@ -45,6 +45,8 @@ data class FirebaseConfig(
     val webClientId: String = "",
     /** Agora project App ID for in-app audio/video calls (empty = calls off). */
     val agoraAppId: String = "",
+    /** Address of the push service (Cloudflare Worker) that sends instant notifications; empty = off. */
+    val pushUrl: String = "",
     val authHost: String? = null,
     val firestoreHost: String? = null,
 )

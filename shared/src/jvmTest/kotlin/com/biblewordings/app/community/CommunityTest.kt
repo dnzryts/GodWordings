@@ -131,7 +131,15 @@ class CommunityTest {
         // Announcements: leaders post, members read, outsiders see nothing.
         denied { member.postAnnouncement(cid, "Hi", "Not allowed", false) }
         val since = Clock.System.now() - 1.seconds
-        pastor.postAnnouncement(cid, "Christmas service", "Dec 25, 9 AM", pinned = true)
+        // Push: the app reports what it saved (kind + path) so the push service can notify people.
+        val posted = mutableListOf<Pair<String, String>>()
+        pastor.onPosted = { kind, path -> posted += kind to path }
+        val xmas = pastor.postAnnouncement(cid, "Christmas service", "Dec 25, 9 AM", pinned = true)
+        assertEquals(listOf("announcement" to "churches/$cid/announcements/${xmas.id}"), posted)
+        pastor.onPosted = null
+        // Each phone's push address is kept on the member's own record (up to 5 phones, newest last).
+        member.savePushToken(cid, "token-a"); member.savePushToken(cid, "token-b"); member.savePushToken(cid, "token-a")
+        denied { leader.savePushToken(cid + "-other", "x") }
         leader.postAnnouncement(cid, "Youth camp", "Register by Friday", pinned = false)
         val news = member.announcements(cid)
         assertEquals("Christmas service", news.first().title)

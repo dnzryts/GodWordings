@@ -95,6 +95,9 @@ dependencies {
     implementation("io.agora.rtc:full-rtc-basic:4.6.4")
     implementation("io.agora.rtc:ains:4.6.4")
     implementation("io.agora.rtc:full-screen-sharing:4.6.4")
+    // Instant notifications (Firebase Cloud Messaging); sent by push-worker/ on Cloudflare.
+    implementation(platform("com.google.firebase:firebase-bom:33.16.0"))
+    implementation("com.google.firebase:firebase-messaging")
     implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     debugImplementation("androidx.compose.ui:ui-tooling")

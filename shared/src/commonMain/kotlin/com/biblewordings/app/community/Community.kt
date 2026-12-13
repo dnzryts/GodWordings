@@ -133,6 +133,21 @@ class Community(val auth: FireAuth, private val db: FireStore, private val keys:
     val uid: String get() = auth.session?.uid ?: ""
     val signedIn: Boolean get() = auth.session != null
 
+    /**
+     * Called after something others should hear about is saved: (kind, document path).
+     * The app passes it to the push service; it never blocks or fails the save.
+     */
+    var onPosted: ((kind: String, path: String) -> Unit)? = null
+    private fun posted(kind: String, d: Doc): Doc { runCatching { onPosted?.invoke(kind, d.path) }; return d }
+
+    /** Remembers this phone's push address on your member record in [churchId] (up to 5 phones). */
+    suspend fun savePushToken(churchId: String, token: String) {
+        val path = "churches/$churchId/members/$uid"
+        val mine = db.get(path)?.strings("fcm").orEmpty()
+        if (mine.lastOrNull() == token) return
+        db.merge(path, mapOf("fcm" to (mine.filter { it != token } + token).takeLast(5)))
+    }
+
     /** Name shown to others: the one saved with the account, else the email's first part. */
     val myName: String get() = auth.session?.let { s -> s.name.ifBlank { s.email.substringBefore('@') } } ?: ""
 
@@ -310,10 +325,10 @@ class Community(val auth: FireAuth, private val db: FireStore, private val keys:
             .map(::announcement).sortedByDescending { it.pinned }
 
     suspend fun postAnnouncement(churchId: String, title: String, body: String, pinned: Boolean): Announcement =
-        announcement(db.create("churches/$churchId/announcements", mapOf(
+        announcement(posted("announcement", db.create("churches/$churchId/announcements", mapOf(
             "title" to title.trim(), "body" to body.trim(), "uid" to uid, "name" to myName,
             "createdAt" to now(), "pinned" to pinned,
-        )))
+        ))))
 
     suspend fun setPinned(churchId: String, id: String, pinned: Boolean) {
         db.merge("churches/$churchId/announcements/$id", mapOf("pinned" to pinned))
@@ -374,7 +389,14 @@ class Community(val auth: FireAuth, private val db: FireStore, private val keys:
         val enc = readersOf(parent)?.let { (cid, readers) -> seal(cid, readers, text.trim()) }
         val fields = mutableMapOf<String, Any?>("uid" to uid, "name" to myName, "text" to if (enc != null) "" else text.trim(), "createdAt" to now())
         if (enc != null) fields["enc"] = enc
-        return message(db.create("$parent/$collection", fields))
+        val kind = when {
+            collection == "replies" -> "reply"
+            "/groups/" in parent -> "group"
+            "/threads/" in parent -> "direct"
+            else -> null
+        }
+        val d = db.create("$parent/$collection", fields)
+        return message(if (kind != null) posted(kind, d) else d)
     }
 
     suspend fun deleteMessage(path: String) = db.delete(path)
@@ -388,7 +410,7 @@ class Community(val auth: FireAuth, private val db: FireStore, private val keys:
             "status" to RequestStatus.OPEN.code, "createdAt" to now(),
         )
         if (enc != null) fields["enc"] = enc
-        return request(db.create("churches/$churchId/requests", fields))
+        return request(posted("request", db.create("churches/$churchId/requests", fields)))
     }
 
     suspend fun myRequests(churchId: String): List<PrayerRequest> =
@@ -459,9 +481,9 @@ class Community(val auth: FireAuth, private val db: FireStore, private val keys:
             "title" to title.trim(), "description" to description.trim(), "startsAt" to startsAt, "durationMin" to durationMin,
             "link" to link.trim(), "inApp" to inApp, "video" to video, "groupId" to groupId,
         )
-        return if (id == null) meeting(db.create("churches/$churchId/meetings", fields + mapOf(
+        return if (id == null) meeting(posted("meeting", db.create("churches/$churchId/meetings", fields + mapOf(
             "channel" to newChannel(), "createdBy" to uid, "createdByName" to myName, "createdAt" to now(),
-        ))) else meeting(db.merge("churches/$churchId/meetings/$id", fields))
+        )))) else meeting(db.merge("churches/$churchId/meetings/$id", fields))
     }
 
     suspend fun deleteMeeting(churchId: String, id: String) = db.delete("churches/$churchId/meetings/$id")
@@ -472,19 +494,19 @@ class Community(val auth: FireAuth, private val db: FireStore, private val keys:
 
     /** Starts a call: church-wide (leaders), for a group, or privately with the pastor ([threadUid]). */
     suspend fun startCall(churchId: String, title: String, video: Boolean, groupId: String = "", threadUid: String = ""): Call =
-        call(db.create("churches/$churchId/calls", callFields(title, newChannel(), video, groupId, threadUid) + mapOf(
+        call(posted("call", db.create("churches/$churchId/calls", callFields(title, newChannel(), video, groupId, threadUid) + mapOf(
             "startedBy" to uid, "startedByName" to myName, "startedAt" to now(),
-        )))
+        ))))
 
     /** Opens (or re-opens) the call that belongs to an in-app meeting. */
     suspend fun meetingCall(churchId: String, m: Meeting): Call {
         val path = callPath(churchId, m.id)
         val existing = runCatching { db.get(path) }.getOrNull()
         val fields = callFields(m.title, m.channel.ifBlank { newChannel() }, m.video, m.groupId, "")
-        return if (existing == null) call(db.create("churches/$churchId/calls", fields + mapOf(
+        return if (existing == null) call(posted("call", db.create("churches/$churchId/calls", fields + mapOf(
             "startedBy" to uid, "startedByName" to myName, "startedAt" to now(),
-        ), id = m.id))
-        else call(db.merge(path, mapOf("active" to true, "aliveAt" to now())))
+        ), id = m.id)))
+        else call(posted("call", db.merge(path, mapOf("active" to true, "aliveAt" to now(), "startedBy" to uid, "startedByName" to myName, "startedAt" to now()))))
     }
 
     private fun callFields(title: String, channel: String, video: Boolean, groupId: String, threadUid: String) = mapOf(
@@ -583,7 +605,7 @@ class Community(val auth: FireAuth, private val db: FireStore, private val keys:
                 meetings(cid, mc.me).filter { m ->
                     m.createdBy != uid && (m.createdAt ?: Instant.DISTANT_PAST) > since
                 }.forEach { m ->
-                    out += Alert(cid, Alert.Kind.MEETING, m.title, m.description.ifBlank { mc.church.name }, since)
+                    out += Alert(cid, Alert.Kind.MEETING, m.title, m.description.ifBlank { mc.church.name }, m.createdAt ?: since)
                 }
             }
             if (mc.me.role.isLeader) {

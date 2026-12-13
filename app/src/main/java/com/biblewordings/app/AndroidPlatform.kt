@@ -254,7 +254,10 @@ class AndroidPlatform(private val app: Context) : PlatformServices {
         versePicker: @Composable (onPick: (ref: String, text: String) -> Unit, onDismiss: () -> Unit) -> Unit,
     ) = com.biblewordings.app.call.AgoraCallScreen(appId, channel, title, participant, video, names, myName, canEndForAll, onLeave, onEndForAll, versePicker)
 
-    override fun syncCommunityChecks(enabled: Boolean) = com.biblewordings.app.notify.CommunityWorker.schedule(app, enabled)
+    override fun syncCommunityChecks(enabled: Boolean) {
+        com.biblewordings.app.notify.CommunityWorker.schedule(app, enabled)
+        if (enabled) com.biblewordings.app.notify.Push.sync(app)
+    }
 
     /** Google sign-in through Android's Credential Manager; returns a Google ID token. */
     override fun googleSignIn(webClientId: String, onResult: (String?, String?) -> Unit) {

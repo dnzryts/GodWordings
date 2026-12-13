@@ -22,6 +22,8 @@ class CommunityWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
         val ctx = applicationContext
         if (AppFiles.dir.isEmpty()) AppFiles.dir = ctx.filesDir.absolutePath
         val alerts = runCatching { CommunityHub.newAlerts() }.getOrElse { return Result.retry() }
+            // already shown instantly by push
+            .filterNot { Push.wasShown(it.churchId, it.kind.name, it.at.epochSeconds) }
         if (alerts.isEmpty()) return Result.success()
         val lang = runCatching { Prefs().current().lang }.getOrNull() ?: com.biblewordings.app.data.Lang.EN
         alerts.takeLast(5).forEachIndexed { i, a ->

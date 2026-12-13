@@ -9,6 +9,7 @@ on:
     paths:
       - "firestore.rules"
       - "shared/**"
+      - "push-worker/**"
       - ".github/workflows/community-test.yml"
 
 jobs:
@@ -25,6 +26,8 @@ jobs:
         with:
           node-version: 22
       - uses: gradle/actions/setup-gradle@v4
+      - name: Push service tests (who gets each notification)
+        run: node --test push-worker/test/plan.test.mjs
       - name: Compile tests
         run: ./gradlew :shared:compileTestKotlinJvm
       - name: Run tests against emulators

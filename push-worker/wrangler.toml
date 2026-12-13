@@ -1,0 +1,9 @@
+# Cloudflare Worker that sends push notifications for GodWordings (free Workers plan).
+name = "godwordings-push"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[vars]
+FIREBASE_PROJECT_ID = "godwordings-e09ef"
+# FIREBASE_SERVICE_ACCOUNT is a secret, set by .github/workflows/deploy-push.yml

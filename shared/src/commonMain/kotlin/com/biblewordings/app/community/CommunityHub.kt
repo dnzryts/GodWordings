@@ -3,6 +3,10 @@ package com.biblewordings.app.community
 import com.biblewordings.app.data.resText
 import com.biblewordings.app.platform.AppFiles
 import io.ktor.client.HttpClient
+import io.ktor.http.contentType
+import io.ktor.client.request.setBody
+import io.ktor.client.request.header
+import io.ktor.client.request.post
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -62,7 +66,9 @@ object CommunityHub {
             ?.takeIf { it.apiKey.isNotBlank() && it.projectId.isNotBlank() } ?: return null
         config = cfg
         val auth = FireAuth(cfg, http, FileSessionStore)
-        client = Community(auth, FireStore(cfg, http, auth), FileKeyStore)
+        client = Community(auth, FireStore(cfg, http, auth), FileKeyStore).also { c ->
+            if (cfg.pushUrl.isNotBlank()) c.onPosted = { kind, path -> notifyPush(cfg.pushUrl, kind, path) }
+        }
         state = runCatching { AppFiles.read(STATE_FILE)?.let { FireJson.decodeFromString(HubState.serializer(), it) } }.getOrNull() ?: HubState()
         _signedIn.value = auth.session != null
         return client
@@ -106,6 +112,27 @@ object CommunityHub {
     }
 
     private val syncScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
+
+    /** Asks the push service to tell the right people about what was just saved (in the background). */
+    private fun notifyPush(base: String, kind: String, path: String) {
+        val c = client ?: return
+        syncScope.launch {
+            runCatching {
+                val token = c.auth.token()
+                http.post(base.trimEnd('/') + "/notify") {
+                    header("Authorization", "Bearer $token")
+                    contentType(io.ktor.http.ContentType.Application.Json)
+                    setBody("""{"kind":"$kind","path":"$path"}""")
+                }
+            }
+        }
+    }
+
+    /** Saves this phone's push address on your member record in each of your churches. */
+    suspend fun savePushToken(token: String) {
+        val c = client ?: return
+        for (mc in _churches.value.orEmpty()) runCatching { c.savePushToken(mc.church.id, token) }
+    }
 
     /** Puts each church's service times and YouTube channels on this phone (in the background). */
     private fun syncSettings(list: List<MyChurch>) {
