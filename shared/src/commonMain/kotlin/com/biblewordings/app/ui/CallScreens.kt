@@ -147,7 +147,8 @@ internal fun LiveCallFor(c: Community, mc: MyChurch, match: (Call) -> Boolean) {
 
 /** Lives at the app root: shows the call full-screen and pops up incoming calls. */
 @Composable
-fun CallHost(lang: Lang) {
+fun CallHost(s: Settings) {
+    val lang = s.lang
     val session by CallSession.current.collectAsState()
     val signedIn by CommunityHub.signedIn.collectAsState()
     val churches by CommunityHub.churches.collectAsState()
@@ -193,11 +194,12 @@ fun CallHost(lang: Lang) {
         )
     }
 
-    session?.let { (cid, call) -> CallWindow(cid, call, lang) { CallSession.current.value = null } }
+    session?.let { (cid, call) -> CallWindow(cid, call, s) { CallSession.current.value = null } }
 }
 
 @Composable
-private fun CallWindow(churchId: String, call: Call, lang: Lang, onClose: () -> Unit) {
+private fun CallWindow(churchId: String, call: Call, s: Settings, onClose: () -> Unit) {
+    val lang = s.lang
     val c = CommunityHub.client ?: return onClose()
     val platform = LocalPlatform.current
     val scope = rememberCoroutineScope()
@@ -238,6 +240,7 @@ private fun CallWindow(churchId: String, call: Call, lang: Lang, onClose: () -> 
                     video = call.video, names = names, myName = c.myName, canEndForAll = canEnd,
                     onLeave = onClose,
                     onEndForAll = { scope.launch { runCatching { c.endCall(churchId, call.id) }; onClose() } },
+                    versePicker = { onPick, onDismiss -> VersePicker(s, { onPick(it.ref, it.text) }, onDismiss) },
                 )
             }
             if (allowed != true) Text(

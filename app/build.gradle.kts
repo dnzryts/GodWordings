@@ -94,6 +94,7 @@ dependencies {
     // Agora: core audio/video calling + AI noise suppression only (the full SDK adds many unused extensions).
     implementation("io.agora.rtc:full-rtc-basic:4.6.4")
     implementation("io.agora.rtc:ains:4.6.4")
+    implementation("io.agora.rtc:full-screen-sharing:4.6.4")
     implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     debugImplementation("androidx.compose.ui:ui-tooling")

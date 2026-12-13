@@ -59,7 +59,7 @@ fun BibleWordingsApp(platform: PlatformServices) {
                         }
                     } else {
                         AppRoot(initialTab = AppNav.openTab)
-                        CallHost(settings.lang)
+                        CallHost(settings)
                     }
                 }
                 if (intro) IntroAnimation(onDone = { intro = false })

@@ -60,6 +60,7 @@ interface PlatformServices {
         appId: String, channel: String, title: String, participant: Int, video: Boolean,
         names: Map<Int, String>, myName: String, canEndForAll: Boolean,
         onLeave: () -> Unit, onEndForAll: () -> Unit,
+        versePicker: @Composable (onPick: (ref: String, text: String) -> Unit, onDismiss: () -> Unit) -> Unit,
     )
 
     /** Turns background checks for church news on or off. */

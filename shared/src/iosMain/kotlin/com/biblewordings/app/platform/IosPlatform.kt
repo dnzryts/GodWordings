@@ -105,6 +105,7 @@ class IosPlatform : PlatformServices {
         appId: String, channel: String, title: String, participant: Int, video: Boolean,
         names: Map<Int, String>, myName: String, canEndForAll: Boolean,
         onLeave: () -> Unit, onEndForAll: () -> Unit,
+        versePicker: @Composable (onPick: (ref: String, text: String) -> Unit, onDismiss: () -> Unit) -> Unit,
     ) {
         // In-app calls on iPhone come with the iPhone release; meeting links already work.
         androidx.compose.foundation.layout.Column(
