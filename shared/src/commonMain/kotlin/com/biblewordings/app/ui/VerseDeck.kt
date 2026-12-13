@@ -88,9 +88,9 @@ fun DailyVerseDeck(
     dayLabel: @Composable (Int) -> String,
     load: @Composable (Int) -> DeckVerse?,
     onFavorite: (Int) -> Unit,
-    onShare: (Int) -> Unit,
+    onShare: (page: Int, lang: Lang) -> Unit,
     onOpen: (Int) -> Unit,
-    onCopy: (Int) -> Unit,
+    onCopy: (page: Int, lang: Lang) -> Unit,
 ) {
     val pager = rememberPagerState { days }
     val scope = rememberCoroutineScope()
@@ -124,9 +124,9 @@ fun DailyVerseDeck(
                         item, lang, second, showBoth, minHeight,
                         active = pager.settledPage == page,
                         onFavorite = { onFavorite(page) },
-                        onShare = { onShare(page) },
+                        onShare = { l -> onShare(page, l) },
                         onOpen = { onOpen(page) },
-                        onCopy = { onCopy(page) },
+                        onCopy = { l -> onCopy(page, l) },
                     )
                 }
             }
@@ -174,9 +174,10 @@ fun AnimatedVerseCard(
     minHeight: Dp,
     active: Boolean,
     onFavorite: () -> Unit,
-    onShare: () -> Unit,
+    /** Called with the language on screen: the front's, or the back's second language. */
+    onShare: (Lang) -> Unit,
     onOpen: () -> Unit,
-    onCopy: () -> Unit,
+    onCopy: (Lang) -> Unit,
 ) {
     val verse = item.verse
     val other = second
@@ -228,7 +229,7 @@ fun AnimatedVerseCard(
                     },
                     onLongPress = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onCopy()
+                        onCopy(lang)
                     },
                 )
             }
@@ -254,7 +255,7 @@ fun AnimatedVerseCard(
                         modifier = Modifier.graphicsLayer { scaleX = heart.value; scaleY = heart.value },
                     )
                 }
-                IconButton(onClick = onShare, enabled = !showBack) { Icon(Icons.Filled.Share, "Share", tint = Color.White) }
+                IconButton(onClick = { onShare(lang) }, enabled = !showBack) { Icon(Icons.Filled.Share, "Share", tint = Color.White) }
             }
             Spacer(Modifier.height(24.dp))
             val shown = reveal.value
@@ -312,8 +313,8 @@ fun AnimatedVerseCard(
             // Three equal buttons on one line, whatever the language or screen width.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BackAction(Icons.AutoMirrored.Filled.MenuBook, tr("Read", "வாசி"), showBack, onOpen, Modifier.weight(1f))
-                BackAction(Icons.Filled.ContentCopy, tr("Copy", "நகல்"), showBack, onCopy, Modifier.weight(1f))
-                BackAction(Icons.Filled.Share, tr("Share", "பகிர்"), showBack, onShare, Modifier.weight(1f))
+                BackAction(Icons.Filled.ContentCopy, tr("Copy", "நகல்"), showBack, { onCopy(other) }, Modifier.weight(1f))
+                BackAction(Icons.Filled.Share, tr("Share", "பகிர்"), showBack, { onShare(other) }, Modifier.weight(1f))
             }
             Spacer(Modifier.height(14.dp))
             Text(tr("Tap to turn back", "திருப்ப தொடவும்"), color = Color.White.copy(alpha = 0.6f),

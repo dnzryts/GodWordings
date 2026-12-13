@@ -128,19 +128,19 @@ fun TodayScreen(
                 }
             },
             onFavorite = { page -> val r = refAt(page); state.toggleBookmark(r.book, r.chapter, r.v1) },
-            onShare = { page ->
+            onShare = { page, lg ->
                 scope.launch {
                     val v = verseAt(page)
                     val sc = (state.verses.topics[refAt(page).topic] ?: state.verses.topics.values.first()).scene
-                    val path = ShareCards.verseCard(tm, v.text(s.lang), v.ref(s.lang), sc, s.lang == Lang.TA)
-                    platform.shareFile(path, "image/png", "“${v.text(s.lang)}” — ${v.ref(s.lang)}")
+                    val path = ShareCards.verseCard(tm, v.text(lg), v.ref(lg), sc, lg == Lang.TA)
+                    platform.shareFile(path, "image/png", "“${v.text(lg)}” — ${v.ref(lg)}")
                 }
             },
             onOpen = { page -> val r = refAt(page); onBibleAt(r.book, r.chapter) },
-            onCopy = { page ->
+            onCopy = { page, lg ->
                 scope.launch {
                     val v = verseAt(page)
-                    clipboard.setText(androidx.compose.ui.text.AnnotatedString("“${v.text(s.lang)}” — ${v.ref(s.lang)}"))
+                    clipboard.setText(androidx.compose.ui.text.AnnotatedString("“${v.text(lg)}” — ${v.ref(lg)}"))
                     platform.toast(copied)
                 }
             },
