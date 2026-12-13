@@ -309,10 +309,11 @@ fun AnimatedVerseCard(
             Spacer(Modifier.height(10.dp))
             Text("— " + verse.ref(other), color = Color.White, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(22.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                BackAction(Icons.AutoMirrored.Filled.MenuBook, tr("Read chapter", "அதிகாரம்"), showBack, onOpen)
-                BackAction(Icons.Filled.ContentCopy, tr("Copy", "நகல்"), showBack, onCopy)
-                BackAction(Icons.Filled.Share, tr("Share", "பகிர்"), showBack, onShare)
+            // Three equal buttons on one line, whatever the language or screen width.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BackAction(Icons.AutoMirrored.Filled.MenuBook, tr("Read", "வாசி"), showBack, onOpen, Modifier.weight(1f))
+                BackAction(Icons.Filled.ContentCopy, tr("Copy", "நகல்"), showBack, onCopy, Modifier.weight(1f))
+                BackAction(Icons.Filled.Share, tr("Share", "பகிர்"), showBack, onShare, Modifier.weight(1f))
             }
             Spacer(Modifier.height(14.dp))
             Text(tr("Tap to turn back", "திருப்ப தொடவும்"), color = Color.White.copy(alpha = 0.6f),
@@ -337,15 +338,16 @@ fun AnimatedVerseCard(
 }
 
 @Composable
-private fun BackAction(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
+private fun BackAction(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         color = Color.White.copy(alpha = 0.2f), shape = RoundedCornerShape(50),
-        modifier = Modifier.clip(RoundedCornerShape(50)).clickable(enabled = enabled, onClick = onClick),
+        modifier = modifier.clip(RoundedCornerShape(50)).clickable(enabled = enabled, onClick = onClick),
     ) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = 8.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             Icon(icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
-            Text(label, color = Color.White, style = MaterialTheme.typography.labelLarge)
+            Text(label, color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
     }
 }

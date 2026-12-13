@@ -42,12 +42,6 @@ object Reminders {
         val verse = DailyVerses.verse(s)
         val name = s.profile.name.ifBlank { null }
 
-        if (com.biblewordings.app.platform.AppFiles.dir.isEmpty()) com.biblewordings.app.platform.AppFiles.dir = ctx.filesDir.absolutePath
-        com.biblewordings.app.data.AppData.load()
-        val s = Prefs().current()
-        val verse = DailyVerses.verse(s)
-        val name = s.profile.name.ifBlank { null }
-
         when (kind) {
             ReminderWorker.KIND_VERSE -> {
                 val title = pick(s.lang, "Today's verse", "இன்றைய வசனம்") + " • " + verse.ref(s.lang)
