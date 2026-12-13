@@ -128,7 +128,8 @@ class PushService : FirebaseMessagingService() {
         val at = d["at"].orEmpty()
         if (kind.isEmpty() || !Push.accepts(cid, d["from"].orEmpty())) return
         Push.markShown(cid, kind, at)
-        val lang = runCatching { Prefs().current().lang }.getOrNull() ?: Lang.EN
+        // Runs on Firebase's background thread, so a short blocking read of the settings is fine.
+        val lang = runCatching { kotlinx.coroutines.runBlocking { Prefs().current().lang } }.getOrNull() ?: Lang.EN
         val title = d["title"].orEmpty()
         val text = d["text"].orEmpty()
         val id = 8000 + ((cid + kind + at).hashCode() and 0x7ff)
