@@ -43,8 +43,6 @@ jobs:
         run: |
           if [ -z "$AGORA_APP_CERTIFICATE" ]; then echo "AGORA_APP_CERTIFICATE secret not set - in-app calls will only work on App-ID-only Agora projects"; fi
           ./gradlew assembleRelease bundleRelease --stacktrace
-          m=$(find app/build/intermediates -path "*release*" -name AndroidManifest.xml | grep -i merged | head -1)
-          echo "Merged manifest: $m"; grep -n -i "mediaProjection\|ScreenCapture\|screen" "$m" || true
 
       - name: Collect outputs
         run: |
