@@ -49,11 +49,17 @@ object ShareCards {
         return img
     }
 
+    /** The picture is drawn at 1080 px: text is measured at that scale, not the phone screen's (which made it ~3× too big). */
+    private val ONE = Density(1f, fontScale = 1f)
+
+    private fun TextMeasurer.m(text: String, style: TextStyle, width: Int = Int.MAX_VALUE): TextLayoutResult =
+        measure(text, style, constraints = Constraints(maxWidth = width), density = ONE, layoutDirection = LayoutDirection.Ltr)
+
     /** Lays text out at the largest size (down to [min]) that fits [maxHeight]. */
     private fun fit(tm: TextMeasurer, text: String, style: TextStyle, width: Int, maxHeight: Int, start: Float, min: Float): TextLayoutResult {
         var size = start
         while (true) {
-            val r = tm.measure(text, style.copy(fontSize = size.sp, lineHeight = (size * 1.3f).sp), constraints = Constraints(maxWidth = width))
+            val r = tm.m(text, style.copy(fontSize = size.sp, lineHeight = (size * 1.35f).sp), width)
             if (r.size.height <= maxHeight || size <= min) return r
             size -= 4f
         }
@@ -62,8 +68,8 @@ object ShareCards {
     private fun DrawScope.centered(r: TextLayoutResult, top: Float) = drawText(r, topLeft = Offset((W - r.size.width) / 2f, top))
 
     private fun DrawScope.footer(tm: TextMeasurer) {
-        val r = tm.measure("📖 Bible Wordings", TextStyle(color = Color.White.copy(alpha = 0.8f), fontSize = 30.sp))
-        centered(r, H - 90f)
+        val r = tm.m("📖 Bible Wordings", TextStyle(color = Color.White.copy(alpha = 0.75f), fontSize = 28.sp))
+        centered(r, H - 80f)
     }
 
     private fun save(img: ImageBitmap, prefix: String): String {
@@ -91,12 +97,13 @@ object ShareCards {
             drawRect(Color.Black.copy(alpha = 0.27f))
             val body = TextStyle(color = Color.White, textAlign = TextAlign.Center,
                 fontFamily = if (tamil) FontFamily.Default else FontFamily.Serif)
-            val main = fit(tm, "“$text”", body, (W - 160).toInt(), 820, if (tamil) 54f else 62f, 30f)
-            val refL = tm.measure("— $ref", TextStyle(color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
-                constraints = Constraints(maxWidth = (W - 160).toInt()))
-            val top = (H - (main.size.height + 48 + refL.size.height)) / 2f - 40f
+            val refL = tm.m("— $ref", TextStyle(color = Color.White.copy(alpha = 0.9f), fontSize = 34.sp, fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center, letterSpacing = 0.5.sp), (W - 160).toInt())
+            // Verse text gets the room left between the top margin and the reference/footer.
+            val main = fit(tm, "“$text”", body, (W - 180).toInt(), (H - 300 - refL.size.height).toInt(), if (tamil) 50f else 58f, 24f)
+            val top = max(110f, (H - 120 - (main.size.height + 40 + refL.size.height)) / 2f)
             centered(main, top)
-            centered(refL, top + main.size.height + 48)
+            centered(refL, top + main.size.height + 40)
             footer(tm)
         }
         return save(img, "verse")
@@ -118,8 +125,7 @@ object ShareCards {
             val keyL = fit(tm, "“$keyText”", TextStyle(color = Color.White.copy(alpha = 0.95f), textAlign = TextAlign.Center,
                 fontFamily = if (tamil) FontFamily.Default else FontFamily.Serif, fontStyle = if (tamil) FontStyle.Normal else FontStyle.Italic),
                 w, 360, if (tamil) 38f else 42f, 26f)
-            val refL = tm.measure("— $keyRef", TextStyle(color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
-                constraints = Constraints(maxWidth = w))
+            val refL = tm.m("— $keyRef", TextStyle(color = Color.White.copy(alpha = 0.9f), fontSize = 30.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center), w)
             var y = H - 130f - refL.size.height - 24 - keyL.size.height - 36 - titleL.size.height
             centered(titleL, y); y += titleL.size.height + 36
             centered(keyL, y); y += keyL.size.height + 24
