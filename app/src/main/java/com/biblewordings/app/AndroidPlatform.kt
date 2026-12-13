@@ -107,6 +107,13 @@ class AndroidPlatform(private val app: Context) : PlatformServices {
     }
 
     override fun syncReminders() { scope.launch { Scheduler.syncAll(app, Prefs().current()) } }
+    override fun exactRemindersAllowed(): Boolean = Scheduler.exactAllowed(app)
+    override fun openExactReminderSettings() {
+        if (android.os.Build.VERSION.SDK_INT >= 31) runCatching {
+            app.startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse("package:" + app.packageName))
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
     override fun updateWidget() = VerseWidget.updateAsync(app)
 
     // ---- lock ----

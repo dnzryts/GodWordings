@@ -24,6 +24,11 @@ interface PlatformServices {
 
     // Reminders, widget
     fun syncReminders()
+
+    /** Whether reminders can ring on the exact minute (Android 12+ lets people turn this off). */
+    fun exactRemindersAllowed(): Boolean = true
+    /** Opens the phone setting that allows exact-time reminders. */
+    fun openExactReminderSettings() {}
     fun updateWidget()
 
     // Device features

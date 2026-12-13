@@ -33,6 +33,9 @@ import com.biblewordings.app.platform.LocalPlatform
 import com.biblewordings.app.platform.Time
 import com.biblewordings.app.video.VideoRepository
 import kotlinx.coroutines.launch
+import kotlinx.datetime.todayIn
+import kotlinx.datetime.plus
+import kotlinx.datetime.daysUntil
 
 /**
  * Church settings (pastor): details, service times and YouTube channels.
@@ -52,7 +55,15 @@ internal fun ChurchSettingsOverlay(c: Community, mc: MyChurch, s: Settings, onCl
     var saving by remember { mutableStateOf(false) }
     var errorCause by remember { mutableStateOf<Throwable?>(null) }
     var dirty by remember { mutableStateOf(false) }
+    var pickingVerse by remember { mutableStateOf<String?>(null) }
     fun change(i: ChurchInfo) { info = i; dirty = true }
+
+    pickingVerse?.let { date ->
+        VersePicker(s, { v ->
+            change(info.copy(verses = info.verses.filterNot { it.date == date } + com.biblewordings.app.community.DayVerse(date, v.ref, v.text)))
+            pickingVerse = null
+        }, { pickingVerse = null })
+    }
 
     editing?.let { e ->
         Overlay(tr("Service time", "ஆராதனை நேரம்"), ch.name, onBack = { editing = null }) {
@@ -64,7 +75,7 @@ internal fun ChurchSettingsOverlay(c: Community, mc: MyChurch, s: Settings, onCl
     }
 
     Overlay(tr("Church settings", "திருச்சபை அமைப்புகள்"), ch.name, onBack = onClose, actions = {
-        TextButton(enabled = name.isNotBlank() && !saving, onClick = {
+        TextButton(enabled = name.isNotBlank() && !saving && (info.verseTime.isBlank() || validTime(info.verseTime)), onClick = {
             saving = true; errorCause = null
             scope.launch {
                 runCatching { c.updateChurchSettings(ch.id, name, city, info) }
@@ -122,6 +133,50 @@ internal fun ChurchSettingsOverlay(c: Community, mc: MyChurch, s: Settings, onCl
                     editing = ChurchService(id = Time.nowMillis(), title = sunday, days = setOf(7),
                         church = name, address = info.address, mapUrl = info.mapUrl)
                 }) { Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text(tr("Add service time", "ஆராதனை நேரம் சேர்")) }
+            }
+
+            // ---- verse of the day from the pastor
+            item {
+                Spacer(Modifier.height(8.dp))
+                SectionTitle(tr("Verse of the day", "இன்றைய வசனம்"))
+                Text(tr("Pick verses for the coming days. Every member gets the day's verse as a notification at this time, even without internet.",
+                    "வரும் நாட்களுக்கான வசனங்களைத் தேர்ந்தெடுங்கள். ஒவ்வொரு உறுப்பினருக்கும் அந்த நாளின் வசனம் இந்த நேரத்தில் அறிவிப்பாக வரும், இணையம் இல்லாவிட்டாலும்."),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            item {
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (t in listOf("05:30", "06:00", "07:00", "08:00", "20:00")) {
+                        FilterChip(selected = info.verseTime == t, onClick = { change(info.copy(verseTime = t)) }, label = { Text(com.biblewordings.app.platform.Time.label12(t)) })
+                    }
+                }
+                OutlinedTextField(info.verseTime, { v -> change(info.copy(verseTime = v.filter { it.isDigit() || it == ':' }.take(5))) },
+                    Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text(tr("Time (24-hour, e.g. 06:30)", "நேரம் (24 மணி, உ.தா. 06:30)")) },
+                    isError = info.verseTime.isNotBlank() && !validTime(info.verseTime),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+            }
+            val today = kotlinx.datetime.Clock.System.todayIn(kotlinx.datetime.TimeZone.currentSystemDefault())
+            val upcoming = info.verses.filter { it.date >= today.toString() }.sortedBy { it.date }
+            items(upcoming, key = { "dv" + it.date }) { dv ->
+                Card(Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(dayLabel(dv.date, today), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            Text(dv.ref, fontWeight = FontWeight.Bold)
+                            Text(dv.text, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                        IconButton(onClick = { change(info.copy(verses = info.verses.filterNot { it.date == dv.date })) }) { Icon(Icons.Filled.Delete, tr("Remove", "நீக்கு")) }
+                    }
+                }
+            }
+            item {
+                val nextFree = generateSequence(today) { it.plus(1, kotlinx.datetime.DateTimeUnit.DAY) }
+                    .first { d -> info.verses.none { it.date == d.toString() } }
+                OutlinedButton(onClick = { pickingVerse = nextFree.toString() }) {
+                    Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp))
+                    Text(tr("Add verse for ", "இந்த நாளுக்கு வசனம் சேர்: ") + dayLabel(nextFree.toString(), today))
+                }
             }
 
             // ---- YouTube channels
@@ -208,5 +263,19 @@ internal fun ChurchInfoCard(mc: MyChurch, s: Settings) {
                     info.services.size, info.channels.size),
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+private fun validTime(t: String): Boolean = Regex("""^([01]\d|2[0-3]):[0-5]\d$""").matches(t)
+
+@Composable
+private fun dayLabel(date: String, today: kotlinx.datetime.LocalDate): String {
+    val d = runCatching { kotlinx.datetime.LocalDate.parse(date) }.getOrNull() ?: return date
+    val diff = today.daysUntil(d)
+    return when (diff) {
+        0 -> tr("Today", "இன்று")
+        1 -> tr("Tomorrow", "நாளை")
+        else -> d.dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() } + " " + d.dayOfMonth + " " +
+            d.month.name.take(3).lowercase().replaceFirstChar { it.uppercase() }
     }
 }

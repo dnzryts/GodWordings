@@ -36,12 +36,19 @@ data class Church(
 @kotlinx.serialization.Serializable
 data class SharedChannel(val key: String, val title: String = "", val url: String = "")
 
+/** The pastor's verse for one day ("2026-12-14"). */
+@kotlinx.serialization.Serializable
+data class DayVerse(val date: String, val ref: String, val text: String)
+
 /** Church-level settings, set by the pastor and applied on every member's phone. */
 data class ChurchInfo(
     val address: String = "", val mapUrl: String = "", val phone: String = "", val email: String = "",
     val website: String = "", val about: String = "",
     val services: List<com.biblewordings.app.data.ChurchService> = emptyList(),
     val channels: List<SharedChannel> = emptyList(),
+    /** Verse of the day from the pastor: the time members get it ("06:30") and the verse for each date. */
+    val verseTime: String = "",
+    val verses: List<DayVerse> = emptyList(),
 ) {
     val hasContact: Boolean get() = listOf(address, mapUrl, phone, email, website, about).any { it.isNotBlank() }
 }
@@ -207,14 +214,16 @@ class Community(val auth: FireAuth, private val db: FireStore, private val keys:
 
     /** Saves the church settings that every member's app picks up (pastor only). */
     suspend fun updateChurchSettings(churchId: String, name: String, city: String, info: ChurchInfo) {
-        db.merge("churches/$churchId", mapOf(
+        posted("settings", db.merge("churches/$churchId", mapOf(
             "name" to name.trim(), "city" to city.trim(),
             "address" to info.address.trim(), "mapUrl" to info.mapUrl.trim(), "phone" to info.phone.trim(),
             "email" to info.email.trim(), "website" to info.website.trim(), "about" to info.about.trim(),
             "services" to AppJson.encodeToString(ListSerializer(ChurchService.serializer()), info.services.map { it.copy(fromChurch = "") }),
             "channels" to AppJson.encodeToString(ListSerializer(SharedChannel.serializer()), info.channels),
+            "verseTime" to info.verseTime.trim(),
+            "verses" to AppJson.encodeToString(ListSerializer(DayVerse.serializer()), info.verses.sortedBy { it.date }.takeLast(60)),
             "settingsAt" to Clock.System.now(),
-        ))
+        )))
     }
 
     suspend fun members(churchId: String): List<Member> =
@@ -639,6 +648,8 @@ class Community(val auth: FireAuth, private val db: FireStore, private val keys:
             d.str("address"), d.str("mapUrl"), d.str("phone"), d.str("email"), d.str("website"), d.str("about"),
             runCatching { AppJson.decodeFromString(ListSerializer(ChurchService.serializer()), d.str("services").ifBlank { "[]" }) }.getOrDefault(emptyList()),
             runCatching { AppJson.decodeFromString(ListSerializer(SharedChannel.serializer()), d.str("channels").ifBlank { "[]" }) }.getOrDefault(emptyList()),
+            d.str("verseTime"),
+            runCatching { AppJson.decodeFromString(ListSerializer(DayVerse.serializer()), d.str("verses").ifBlank { "[]" }) }.getOrDefault(emptyList()),
         ))
     private fun activation(d: Doc) = ActivationRequest(
         d.id, d.str("churchName"), d.str("city"), d.str("uid"), d.str("name"), d.str("email"), d.str("contact"), d.str("note"), d.time("requestedAt"),

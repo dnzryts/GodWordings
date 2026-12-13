@@ -115,3 +115,11 @@ test("the sender never gets their own push", async () => {
     { "churches/c1/requests/r1": { uid: "pastor", name: "P", text: "x", pastorOnly: false, createdAt: recent } });
   assert.deepEqual(r.tokens, ["tok-leader"]);
 });
+
+test("church settings: only the pastor (owner) can send the quiet update to the church", async () => {
+  const docs = { "churches/c1": { name: "Grace", ownerUid: "pastor", settingsAt: recent } };
+  const r = await run("settings", "churches/c1", "pastor", docs);
+  assert.equal(r.data.kind, "SYNC");
+  assert.deepEqual(r.topics, [churchTopic("c1")]);
+  await assert.rejects(run("settings", "churches/c1", "anna", docs), /author/);
+});

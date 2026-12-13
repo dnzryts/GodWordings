@@ -1,5 +1,6 @@
 package com.biblewordings.app.ui
 
+import androidx.compose.material3.CardDefaults
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.layout.FlowRow
@@ -182,6 +183,7 @@ fun ProfileScreen(state: AppState, s: Settings, onClose: () -> Unit) {
             }
             Text(tr("Prayer reminder times are set in the Pray tab.", "ஜெப நினைவூட்டல் நேரங்களை ‘ஜெபம்’ பகுதியில் அமைக்கலாம்."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ExactReminderNotice()
             HorizontalDivider()
             SectionTitle(tr("About", "பற்றி"))
             Card(Modifier.fillMaxWidth()) {
@@ -278,6 +280,24 @@ private fun tr0(s: Settings, en: String, ta: String) = com.biblewordings.app.dat
 
 
 /** Profile switch for end-to-end encryption of church chats and prayer requests. */
+/** Shown when the phone doesn't let reminders ring on the exact minute (Android 12+ setting). */
+@Composable
+private fun ExactReminderNotice() {
+    val platform = LocalPlatform.current
+    var allowed by remember { mutableStateOf(platform.exactRemindersAllowed()) }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1500); allowed = platform.exactRemindersAllowed() } }
+    if (allowed) return
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
+        Column(Modifier.padding(14.dp)) {
+            Text(tr("Reminders may come a few minutes late", "நினைவூட்டல்கள் சில நிமிடங்கள் தாமதமாகலாம்"), fontWeight = FontWeight.Bold)
+            Text(tr("Allow \"Alarms & reminders\" for Bible Wordings so the daily verse and prayer reminders arrive on the exact minute.",
+                "தினசரி வசனமும் ஜெப நினைவூட்டல்களும் சரியான நிமிடத்தில் வர, Bible Wordings-க்கு \"அலாரங்கள் & நினைவூட்டல்கள்\" அனுமதியை இயக்கவும்."),
+                style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = { platform.openExactReminderSettings() }) { Text(tr("Allow", "அனுமதி")) }
+        }
+    }
+}
+
 @Composable
 private fun EncryptionSetting() {
     val scope = androidx.compose.runtime.rememberCoroutineScope()

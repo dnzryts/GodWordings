@@ -12,6 +12,7 @@ const PATTERNS = {
   direct:       /^churches\/([^/]+)\/threads\/([^/]+)\/messages\/([^/]+)$/,
   call:         /^churches\/([^/]+)\/calls\/([^/]+)$/,
   meeting:      /^churches\/([^/]+)\/meetings\/([^/]+)$/,
+  settings:     /^churches\/([^/]+)$/,
 };
 
 export const churchTopic = (cid) => `c_${cid}`;
@@ -38,9 +39,9 @@ export async function plan({ kind, path, uid, firestore, now }) {
   const doc = await firestore.get(path);
   if (!doc) return null;
 
-  const author = kind === "call" ? doc.startedBy : kind === "meeting" ? doc.createdBy : doc.uid;
+  const author = kind === "call" ? doc.startedBy : kind === "meeting" ? doc.createdBy : kind === "settings" ? doc.ownerUid : doc.uid;
   if (author !== uid) throw fail(403, "only the author can notify");
-  const at = kind === "call" ? doc.startedAt : doc.createdAt;
+  const at = kind === "call" ? doc.startedAt : kind === "settings" ? doc.settingsAt : doc.createdAt;
   if (typeof at !== "number" || Math.abs(now - at) > FRESH_MS) return null;
 
   const church = (await firestore.get(`churches/${cid}`)) || {};
@@ -111,6 +112,12 @@ export async function plan({ kind, path, uid, firestore, now }) {
       else topics = [churchTopic(cid)];
       break;
     }
+
+    case "settings":
+      // Church settings changed (service times, verse of the day…): phones fetch them quietly, no notification.
+      Object.assign(data, { kind: "SYNC" });
+      topics = [churchTopic(cid)];
+      break;
 
     case "meeting":
       Object.assign(data, { kind: "MEETING", title: short(doc.title), text: short(doc.description || church.name), gid: doc.groupId || "" });

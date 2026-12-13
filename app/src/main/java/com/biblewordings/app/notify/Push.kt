@@ -127,6 +127,7 @@ class PushService : FirebaseMessagingService() {
         val cid = d["cid"].orEmpty()
         val at = d["at"].orEmpty()
         if (kind.isEmpty() || !Push.accepts(cid, d["from"].orEmpty())) return
+        if (kind == "SYNC") { ChurchSyncWorker.run(applicationContext); return }
         Push.markShown(cid, kind, at)
         // Runs on Firebase's background thread, so a short blocking read of the settings is fine.
         val lang = runCatching { kotlinx.coroutines.runBlocking { Prefs().current().lang } }.getOrNull() ?: Lang.EN
@@ -143,6 +144,29 @@ class PushService : FirebaseMessagingService() {
             )
         } else {
             Notifications.show(applicationContext, id, Notifications.CH_COMMUNITY, Push.prefix(kind, lang) + title, text, Tabs.SERMONS)
+        }
+    }
+}
+
+/** Fetches church settings (service times, channels, verse of the day) after the pastor changes them. */
+class ChurchSyncWorker(ctx: Context, params: androidx.work.WorkerParameters) : androidx.work.CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): androidx.work.ListenableWorker.Result {
+        if (AppFiles.dir.isEmpty()) AppFiles.dir = applicationContext.filesDir.absolutePath
+        return runCatching {
+            com.biblewordings.app.data.AppData.load()
+            CommunityHub.init()
+            CommunityHub.refresh()   // applies the church settings on this phone (ChurchSync)
+            kotlinx.coroutines.delay(3000)  // let the settings finish applying before the work ends
+            androidx.work.ListenableWorker.Result.success()
+        }.getOrElse { androidx.work.ListenableWorker.Result.retry() }
+    }
+
+    companion object {
+        fun run(ctx: Context) {
+            val req = androidx.work.OneTimeWorkRequestBuilder<ChurchSyncWorker>()
+                .setConstraints(androidx.work.Constraints.Builder().setRequiredNetworkType(androidx.work.NetworkType.CONNECTED).build())
+                .build()
+            androidx.work.WorkManager.getInstance(ctx).enqueueUniqueWork("church_sync", androidx.work.ExistingWorkPolicy.REPLACE, req)
         }
     }
 }

@@ -21,6 +21,8 @@ class CommunityWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
     override suspend fun doWork(): Result {
         val ctx = applicationContext
         if (AppFiles.dir.isEmpty()) AppFiles.dir = ctx.filesDir.absolutePath
+        // Also picks up church settings (service times, verse of the day) in case a quiet push was missed.
+        runCatching { CommunityHub.refresh() }
         val alerts = runCatching { CommunityHub.newAlerts() }.getOrElse { return Result.retry() }
             // already shown instantly by push
             .filterNot { Push.wasShown(it.churchId, it.kind.name, it.at.epochSeconds) }

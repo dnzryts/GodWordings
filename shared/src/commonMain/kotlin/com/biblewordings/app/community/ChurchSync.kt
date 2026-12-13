@@ -33,6 +33,15 @@ object ChurchSync {
 
     private val lock = Mutex()
 
+    /** The pastor's verse of the day, saved on the phone so the reminder can show it at the set time. */
+    @Serializable
+    data class ChurchDayVerse(val churchId: String, val church: String, val date: String, val time: String, val ref: String, val text: String)
+    private const val VERSES = "church_verses.json"
+    private val versesSer = kotlinx.serialization.builtins.ListSerializer(ChurchDayVerse.serializer())
+
+    fun dayVerses(): List<ChurchDayVerse> =
+        runCatching { AppJson.decodeFromString(versesSer, AppFiles.read(VERSES) ?: "[]") }.getOrDefault(emptyList())
+
     /** Local id for a church's service: negative, so it never clashes with services people add (time-based ids). */
     fun localId(churchId: String, serviceId: Long): Long = -(abs("$churchId/$serviceId".hashCode().toLong()) + 1)
 
@@ -43,6 +52,12 @@ object ChurchSync {
     suspend fun apply(churches: List<Church>) = lock.withLock {
         val st = read()
         var changed = false
+
+        // ---- verse of the day from each church's pastor
+        val dayVerses = churches.filter { it.info.verseTime.isNotBlank() }.flatMap { c ->
+            c.info.verses.map { ChurchDayVerse(c.id, c.name, it.date, c.info.verseTime, it.ref, it.text) }
+        }
+        if (dayVerses != dayVerses()) { AppFiles.write(VERSES, AppJson.encodeToString(versesSer, dayVerses)); changed = true }
 
         // ---- service times
         val local = ChurchRepository.services.value

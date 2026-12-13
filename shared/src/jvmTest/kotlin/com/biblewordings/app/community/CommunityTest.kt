@@ -92,6 +92,12 @@ class CommunityTest {
         assertEquals(listOf("Sunday worship"), seen.info.services.map { it.title })
         assertEquals("09:30", seen.info.services.first().time)
         assertEquals(listOf("c:UCabcdefghijklmnopqrstuv"), seen.info.channels.map { it.key })
+        // Verse of the day from the pastor travels with the church settings.
+        pastor.updateChurchSettings(cid, "Grace Church", "Singapore", settings.copy(verseTime = "06:30",
+            verses = listOf(DayVerse("2026-12-25", "Luke 2:11", "For unto you is born this day…"))))
+        val withVerse = member.myChurches().first { it.church.id == cid }.church.info
+        assertEquals("06:30", withVerse.verseTime)
+        assertEquals(listOf("Luke 2:11"), withVerse.verses.map { it.ref })
         denied { member.updateChurchSettings(cid, "Hijacked", "", ChurchInfo()) }
         denied { leader.updateChurchSettings(cid, "Hijacked", "", ChurchInfo()) }
         assertTrue(ChurchSync.localId(cid, 11) < 0)
