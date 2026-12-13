@@ -75,7 +75,11 @@ fun categorize(title: String, description: String): VideoCategory {
 
 @Serializable private data class ChannelDto(val key: String, val title: String = "", val url: String = "")
 @Serializable private data class VideoDto(val id: String, val t: String = "", val k: String = "", val c: String = "", val p: String = "", val d: String = "")
-@Serializable private data class StateDto(val saved: List<String> = emptyList(), val watched: List<String> = emptyList(), val last: String = "")
+@Serializable private data class StateDto(
+    val saved: List<String> = emptyList(), val watched: List<String> = emptyList(), val last: String = "",
+    /** When each channel last loaded (millis), so a short YouTube outage isn't reported as a problem. */
+    val ok: Map<String, Long> = emptyMap(),
+)
 
 private fun xmlUnescape(s: String): String {
     var r = s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&#39;", "'")
@@ -247,10 +251,23 @@ object VideoRepository {
         val results = coroutineScope {
             chans.map { ch -> async { ch to runCatching { fetchFeed(ch) } } }.awaitAll()
         }
-        lock.withLock { merge(results.mapNotNull { it.second.getOrNull()?.videos }.flatten()) }
-        lastRefresh = Time.nowMillis()
-        return results.filter { it.second.isFailure }.map { it.first.title }
+        val now = Time.nowMillis()
+        lock.withLock {
+            merge(results.mapNotNull { it.second.getOrNull()?.videos }.flatten())
+            results.filter { it.second.isSuccess }.forEach { lastOk[it.first.key] = now }
+            writeState()
+        }
+        lastRefresh = now
+        // YouTube's feed often fails for a while. Only report a channel when it has had no good load for a day
+        // (or has never loaded and has nothing saved on the phone).
+        return results.filter { it.second.isFailure }.map { it.first }.filter { ch ->
+            val ok = lastOk[ch.key]
+            val hasSaved = _videos.value.any { it.channelKey == ch.key }
+            if (ok != null) now - ok > 24 * 3600_000L else !hasSaved
+        }.map { it.title }
     }
+
+    private val lastOk = mutableMapOf<String, Long>()
 
     private fun merge(fresh: List<Video>) {
         val keys = _channels.value.map { it.key }.toSet()
@@ -286,6 +303,7 @@ object VideoRepository {
         }.getOrDefault(emptyList())
         val st = runCatching { AppJson.decodeFromString(StateDto.serializer(), AppFiles.read(STATE_FILE) ?: "{}") }.getOrDefault(StateDto())
         _saved.value = st.saved.toSet(); _watched.value = st.watched.toSet(); lastNotified = st.last
+        lastOk.clear(); lastOk.putAll(st.ok)
     }
 
     private fun writeChannels() = AppFiles.write(CHANNELS_FILE,
@@ -295,5 +313,5 @@ object VideoRepository {
         AppJson.encodeToString(ListSerializer(VideoDto.serializer()), _videos.value.map { VideoDto(it.id, it.title, it.channelKey, it.channelTitle, it.published, it.description.take(1500)) }))
 
     private fun writeState() = AppFiles.write(STATE_FILE,
-        AppJson.encodeToString(StateDto.serializer(), StateDto(_saved.value.toList(), _watched.value.toList().takeLast(2000), lastNotified)))
+        AppJson.encodeToString(StateDto.serializer(), StateDto(_saved.value.toList(), _watched.value.toList().takeLast(2000), lastNotified, lastOk.toMap())))
 }
