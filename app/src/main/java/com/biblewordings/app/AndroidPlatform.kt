@@ -147,18 +147,33 @@ class AndroidPlatform(private val app: Context) : PlatformServices {
         encodeAlpha(b)
     }.getOrNull()
 
-    override suspend fun cutOutPerson(bytes: ByteArray, maxSide: Int): ByteArray? = runCatching {
+    private suspend fun <T> com.google.android.gms.tasks.Task<T>.await(): T =
+        kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+            addOnSuccessListener { cont.resumeWith(Result.success(it)) }
+            addOnFailureListener { cont.resumeWith(Result.failure(it)) }
+        }
+
+    override suspend fun cutOutPerson(bytes: ByteArray, maxSide: Int): ByteArray? {
         val b = decodeArgb(bytes, maxSide)
         val seg = com.google.mlkit.vision.segmentation.subject.SubjectSegmentation.getClient(
             com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions.Builder().enableForegroundBitmap().build())
-        val result = kotlinx.coroutines.suspendCancellableCoroutine<com.google.mlkit.vision.segmentation.subject.SubjectSegmentationResult> { cont ->
-            seg.process(com.google.mlkit.vision.common.InputImage.fromBitmap(b, 0))
-                .addOnSuccessListener { cont.resumeWith(Result.success(it)) }
-                .addOnFailureListener { cont.resumeWith(Result.failure(it)) }
+        // The background remover is a Google Play services module downloaded on first use (apps installed outside
+        // the Play Store don't get it at install time). Ask for it and wait until it's ready.
+        val installer = com.google.android.gms.common.moduleinstall.ModuleInstall.getClient(app)
+        val ready = runCatching { installer.areModulesAvailable(seg).await().areModulesAvailable() }.getOrDefault(false)
+        if (!ready) {
+            val req = com.google.android.gms.common.moduleinstall.ModuleInstallRequest.newBuilder().addApi(seg).build()
+            installer.installModules(req).await()
+            // Wait (up to ~2 minutes) for the download to finish.
+            var tries = 0
+            while (tries++ < 60 && !runCatching { installer.areModulesAvailable(seg).await().areModulesAvailable() }.getOrDefault(false)) {
+                kotlinx.coroutines.delay(2000)
+            }
         }
-        val fg = result.foregroundBitmap ?: return@runCatching null
-        encodeAlpha(trim(fg))
-    }.getOrNull()
+        val result = seg.process(com.google.mlkit.vision.common.InputImage.fromBitmap(b, 0)).await()
+        val fg = result.foregroundBitmap ?: return null
+        return encodeAlpha(trim(fg))
+    }
 
     override fun fitJpeg(bytes: ByteArray, maxSide: Int, quality: Int): ByteArray? = runCatching {
         val src = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)

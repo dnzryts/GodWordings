@@ -100,6 +100,7 @@ dependencies {
     implementation("com.google.firebase:firebase-messaging")
     // Removes the background from the pastor's photo for verse cards (on the phone, free).
     implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
+    implementation("com.google.android.gms:play-services-base:18.5.0")   // ModuleInstall: downloads the remover on first use
     implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     debugImplementation("androidx.compose.ui:ui-tooling")

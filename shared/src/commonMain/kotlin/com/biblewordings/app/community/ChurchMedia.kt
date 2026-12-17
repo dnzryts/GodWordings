@@ -20,7 +20,7 @@ object ChurchMedia {
     const val PASTOR = "pastor"
 
     /** The phone couldn't remove the photo's background (e.g. the tool is still downloading). */
-    class CutOutFailed : Exception("Couldn't remove the photo's background")
+    class CutOutFailed(cause: Throwable? = null) : Exception("Couldn't remove the photo's background" + (cause?.message?.let { ": $it" } ?: ""), cause)
     private val memory = mutableMapOf<String, ImageBitmap>()
 
     private fun file(churchId: String, id: String, version: Long) = "media/${churchId}_${id}_$version.jpg"
@@ -65,7 +65,9 @@ object ChurchMedia {
         var side = 1000
         var img: ByteArray
         while (true) {
-            img = if (removeBackground) Platform.services.cutOutPerson(picked, side) ?: throw CutOutFailed()
+            img = if (removeBackground) {
+                try { Platform.services.cutOutPerson(picked, side) } catch (e: Exception) { throw CutOutFailed(e) } ?: throw CutOutFailed()
+            }
             else Platform.services.alphaImage(picked, side) ?: throw IllegalStateException("Couldn't read the photo")
             if (img.size < 650_000 || side <= 500) break
             side -= 200

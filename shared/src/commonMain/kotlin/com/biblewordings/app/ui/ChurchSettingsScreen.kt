@@ -281,12 +281,16 @@ internal fun ChurchSettingsOverlay(c: Community, mc: MyChurch, s: Settings, onCl
                                     runCatching { com.biblewordings.app.community.ChurchMedia.uploadPastor(c, ch.id, bytes, removeBg) }
                                         .onSuccess { v -> change(info.copy(pastorAt = v)) }
                                         .onFailure { e ->
-                                            if (e is com.biblewordings.app.community.ChurchMedia.CutOutFailed) photoNote = cutOutFailed else errorCause = e
+                                            if (e is com.biblewordings.app.community.ChurchMedia.CutOutFailed)
+                                                photoNote = cutOutFailed + (e.cause?.message?.let { "\n($it)" } ?: "")
+                                            else errorCause = e
                                         }
                                     uploading = false
                                 } }
                             }
                         }) { Text(if (info.pastorAt > 0) tr("Change pastor's photo", "போதகர் படத்தை மாற்று") else tr("Add pastor's photo", "போதகர் படம் சேர்")) }
+                        if (uploading && removeBg) Text(tr("Removing the background… The first time, the phone downloads the tool, which can take a minute.",
+                            "பின்னணி நீக்கப்படுகிறது… முதல் முறை போன் கருவியைப் பதிவிறக்கும்; ஒரு நிமிடம் ஆகலாம்."), style = MaterialTheme.typography.bodySmall)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(removeBg, { removeBg = it })
                             Text(tr("Remove the background", "பின்னணியை நீக்கு"), style = MaterialTheme.typography.bodySmall)
