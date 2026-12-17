@@ -66,6 +66,12 @@ internal fun ChurchSettingsOverlay(c: Community, mc: MyChurch, s: Settings, onCl
     var dirty by remember { mutableStateOf(false) }
     var pickingVerse by remember { mutableStateOf<String?>(null) }
     var uploading by remember { mutableStateOf(false) }
+    var removeBg by remember { mutableStateOf(true) }
+    var photoNote by remember { mutableStateOf<String?>(null) }
+    var previewing by remember { mutableStateOf(false) }
+    val cutOutFailed = tr("This phone couldn't remove the background yet (the tool may still be downloading). Try again in a few minutes, or untick \"Remove the background\" and use a photo that already has a plain or see-through background.",
+        "இந்தப் போனால் இன்னும் பின்னணியை நீக்க முடியவில்லை (கருவி பதிவிறக்கமாகிக் கொண்டிருக்கலாம்). சில நிமிடங்களில் மீண்டும் முயலவும், அல்லது \"பின்னணியை நீக்கு\" என்பதை நீக்கி, ஏற்கனவே வெற்று பின்னணி உள்ள படத்தைப் பயன்படுத்தவும்.")
+    if (previewing) CardPreviewDialog(ch.copy(info = info), s) { previewing = false }
     val platform = LocalPlatform.current
     fun change(i: ChurchInfo) { info = i; dirty = true }
 
@@ -252,6 +258,70 @@ internal fun ChurchSettingsOverlay(c: Community, mc: MyChurch, s: Settings, onCl
                 }
             }
 
+            // ---- pastor's photo and verse-card design
+            item {
+                Spacer(Modifier.height(8.dp))
+                SectionTitle(tr("Verse card design", "வசன அட்டை வடிவமைப்பு"))
+                Text(tr("Add the pastor's photo and choose how the church's verse cards look. Members' shared verses use this design.",
+                    "போதகரின் படத்தைச் சேர்த்து, சபையின் வசன அட்டைகள் எப்படி இருக்க வேண்டும் என்று தேர்ந்தெடுங்கள். உறுப்பினர்கள் பகிரும் வசனங்கள் இந்த வடிவில் இருக்கும்."),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val photo = if (info.pastorAt > 0) com.biblewordings.app.community.rememberChurchImage(ch.id, com.biblewordings.app.community.ChurchMedia.PASTOR, info.pastorAt) else null
+                    Box(Modifier.size(84.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                        if (photo != null) androidx.compose.foundation.Image(photo, null, Modifier.fillMaxSize().padding(4.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                        else Text("👤", style = MaterialTheme.typography.headlineMedium)
+                    }
+                    Spacer(Modifier.size(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        OutlinedButton(enabled = !uploading, onClick = {
+                            platform.pickImage { bytes ->
+                                if (bytes != null) { uploading = true; photoNote = null; scope.launch {
+                                    runCatching { com.biblewordings.app.community.ChurchMedia.uploadPastor(c, ch.id, bytes, removeBg) }
+                                        .onSuccess { v -> change(info.copy(pastorAt = v)) }
+                                        .onFailure { e ->
+                                            if (e is com.biblewordings.app.community.ChurchMedia.CutOutFailed) photoNote = cutOutFailed else errorCause = e
+                                        }
+                                    uploading = false
+                                } }
+                            }
+                        }) { Text(if (info.pastorAt > 0) tr("Change pastor's photo", "போதகர் படத்தை மாற்று") else tr("Add pastor's photo", "போதகர் படம் சேர்")) }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(removeBg, { removeBg = it })
+                            Text(tr("Remove the background", "பின்னணியை நீக்கு"), style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (info.pastorAt > 0) TextButton(onClick = { change(info.copy(pastorAt = 0)); scope.launch { c.deleteMedia(ch.id, com.biblewordings.app.community.ChurchMedia.PASTOR) } }) {
+                            Text(tr("Remove", "நீக்கு"))
+                        }
+                    }
+                }
+                photoNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            }
+            item {
+                @OptIn(ExperimentalLayoutApi::class)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(tr("Logo", "சின்னம்"), style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(info.card.logo == "top", { change(info.copy(card = info.card.copy(logo = "top"))) }, label = { Text(tr("Top", "மேலே")) })
+                        FilterChip(info.card.logo == "bottom", { change(info.copy(card = info.card.copy(logo = "bottom"))) }, label = { Text(tr("Bottom corner", "கீழ் மூலை")) })
+                    }
+                    Text(tr("Pastor's photo", "போதகரின் படம்"), style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(info.card.photo == "left", { change(info.copy(card = info.card.copy(photo = "left"))) }, label = { Text(tr("Bottom left", "கீழ் இடது")) })
+                        FilterChip(info.card.photo == "right", { change(info.copy(card = info.card.copy(photo = "right"))) }, label = { Text(tr("Bottom right", "கீழ் வலது")) })
+                        FilterChip(info.card.photo == "none", { change(info.copy(card = info.card.copy(photo = "none"))) }, label = { Text(tr("Don't show", "காட்ட வேண்டாம்")) })
+                    }
+                    Text(tr("Lettering", "எழுத்து வடிவம்"), style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(info.card.lettering == "script", { change(info.copy(card = info.card.copy(lettering = "script"))) }, label = { Text(tr("Handwritten", "கையெழுத்து")) })
+                        FilterChip(info.card.lettering == "elegant", { change(info.copy(card = info.card.copy(lettering = "elegant"))) }, label = { Text(tr("Elegant", "நேர்த்தியான")) })
+                        FilterChip(info.card.lettering == "classic", { change(info.copy(card = info.card.copy(lettering = "classic"))) }, label = { Text(tr("Classic", "வழக்கமான")) })
+                    }
+                    OutlinedButton(onClick = { previewing = true }) { Text(tr("Preview a card", "அட்டையை முன்னோட்டமிடு")) }
+                }
+            }
+
             // ---- church reading plan
             item {
                 Spacer(Modifier.height(8.dp))
@@ -389,4 +459,32 @@ internal fun ChurchLogo(church: com.biblewordings.app.community.Church, size: an
         }
     }
     else Icon(Icons.Filled.Groups, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(size))
+}
+
+/** Shows a sample verse card with the church's current (unsaved) design. */
+@Composable
+private fun CardPreviewDialog(church: com.biblewordings.app.community.Church, s: Settings, onDismiss: () -> Unit) {
+    val tm = androidx.compose.ui.text.rememberTextMeasurer()
+    val fonts = rememberCardFonts()
+    var card by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    LaunchedEffect(church) {
+        val m = com.biblewordings.app.community.ChurchMedia
+        val bg = church.info.backgrounds.firstOrNull()?.let { m.image(church.id, it) }
+        val logo = if (church.info.logoAt > 0) m.image(church.id, m.LOGO, church.info.logoAt) else null
+        val pastor = if (church.info.pastorAt > 0) m.image(church.id, m.PASTOR, church.info.pastorAt) else null
+        val tamil = s.lang == com.biblewordings.app.data.Lang.TA
+        card = com.biblewordings.app.share.ShareCards.verseCardImage(
+            tm, if (tamil) "கர்த்தர் என் கன்மலையும், என் இரட்சிப்பும், என் உயர்ந்த அடைக்கலமுமானவர்; நான் அசைக்கப்படுவதில்லை."
+                else "He only is my rock and my salvation: he is my defence; I shall not be moved.",
+            if (tamil) "சங்கீதம் 62:6" else "Psalm 62:6", com.biblewordings.app.data.Scene.SUNRISE, tamil,
+            background = bg, logo = logo, church = church.name, pastor = pastor, design = church.info.card, fonts = fonts,
+        )
+    }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1080f / 1350f).clip(RoundedCornerShape(16.dp)).clickable(onClick = onDismiss), contentAlignment = Alignment.Center) {
+            val img = card
+            if (img == null) CircularProgressIndicator()
+            else androidx.compose.foundation.Image(img, tr("Card preview", "அட்டை முன்னோட்டம்"), Modifier.fillMaxSize())
+        }
+    }
 }

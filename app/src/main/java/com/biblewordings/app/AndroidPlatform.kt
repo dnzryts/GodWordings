@@ -92,6 +92,74 @@ class AndroidPlatform(private val app: Context) : PlatformServices {
     override fun shareText(text: String) =
         start(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
 
+    private fun decodeArgb(bytes: ByteArray, maxSide: Int): Bitmap {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
+        val src = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply {
+            inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888
+        })
+        val scale = minOf(1f, maxSide.toFloat() / max(src.width, src.height))
+        val out = if (scale < 1f) Bitmap.createScaledBitmap(src, (src.width * scale).toInt().coerceAtLeast(1), (src.height * scale).toInt().coerceAtLeast(1), true) else src
+        return if (out.config == Bitmap.Config.ARGB_8888 && out.isMutable) out else out.copy(Bitmap.Config.ARGB_8888, true)
+    }
+
+    /** WebP keeps transparency and is small; PNG on older phones. */
+    private fun encodeAlpha(b: Bitmap): ByteArray = ByteArrayOutputStream().use {
+        if (Build.VERSION.SDK_INT >= 30) b.compress(Bitmap.CompressFormat.WEBP_LOSSY, 88, it) else b.compress(Bitmap.CompressFormat.PNG, 100, it)
+        it.toByteArray()
+    }
+
+    /** Trims see-through margins around a cut-out. */
+    private fun trim(b: Bitmap): Bitmap {
+        var l = b.width; var t = b.height; var r = -1; var btm = -1
+        val row = IntArray(b.width)
+        for (y in 0 until b.height) {
+            b.getPixels(row, 0, b.width, 0, y, b.width, 1)
+            for (x in row.indices) if ((row[x] ushr 24) > 12) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; btm = y }
+        }
+        return if (r < 0) b else Bitmap.createBitmap(b, l, t, r - l + 1, btm - t + 1)
+    }
+
+    override fun alphaImage(bytes: ByteArray, maxSide: Int, clearBackground: Boolean): ByteArray? = runCatching {
+        val b = decodeArgb(bytes, maxSide)
+        if (clearBackground) {
+            val w = b.width; val h = b.height
+            val corners = listOf(b.getPixel(0, 0), b.getPixel(w - 1, 0), b.getPixel(0, h - 1), b.getPixel(w - 1, h - 1))
+            fun ch(c: Int, s: Int) = (c shr s) and 0xff
+            val opaque = corners.all { (it ushr 24) > 240 }
+            val spread = listOf(16, 8, 0).maxOf { s -> corners.maxOf { ch(it, s) } - corners.minOf { ch(it, s) } }
+            if (opaque && spread < 40) {
+                // A plain background: make pixels close to it see-through, with soft edges.
+                val bg = listOf(16, 8, 0).map { s -> corners.sumOf { ch(it, s) } / 4 }
+                val px = IntArray(w * h); b.getPixels(px, 0, w, 0, 0, w, h)
+                for (i in px.indices) {
+                    val c = px[i]
+                    val d = kotlin.math.sqrt(listOf(16, 8, 0).mapIndexed { k, s -> (ch(c, s) - bg[k]).let { it * it } }.sum().toDouble())
+                    val a = (((d - 18) / 70.0).coerceIn(0.0, 1.0) * 255).toInt()
+                    px[i] = (a shl 24) or (c and 0xffffff)
+                }
+                b.setPixels(px, 0, w, 0, 0, w, h)
+                return@runCatching encodeAlpha(trim(b))
+            }
+        }
+        encodeAlpha(b)
+    }.getOrNull()
+
+    override suspend fun cutOutPerson(bytes: ByteArray, maxSide: Int): ByteArray? = runCatching {
+        val b = decodeArgb(bytes, maxSide)
+        val seg = com.google.mlkit.vision.segmentation.subject.SubjectSegmentation.getClient(
+            com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions.Builder().enableForegroundBitmap().build())
+        val result = kotlinx.coroutines.suspendCancellableCoroutine<com.google.mlkit.vision.segmentation.subject.SubjectSegmentationResult> { cont ->
+            seg.process(com.google.mlkit.vision.common.InputImage.fromBitmap(b, 0))
+                .addOnSuccessListener { cont.resumeWith(Result.success(it)) }
+                .addOnFailureListener { cont.resumeWith(Result.failure(it)) }
+        }
+        val fg = result.foregroundBitmap ?: return@runCatching null
+        encodeAlpha(trim(fg))
+    }.getOrNull()
+
     override fun fitJpeg(bytes: ByteArray, maxSide: Int, quality: Int): ByteArray? = runCatching {
         val src = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
         val scale = minOf(1f, maxSide.toFloat() / max(src.width, src.height))

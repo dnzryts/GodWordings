@@ -5,6 +5,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
@@ -87,23 +89,70 @@ object ShareCards {
         return path
     }
 
+    /** The card's lettering fonts (loaded by the screen that shares; null = the phone's own fonts). */
+    class CardFonts(val script: FontFamily, val serif: FontFamily, val serifItalic: FontFamily)
+
+    private fun lum(c: Color) = 0.299f * c.red + 0.587f * c.green + 0.114f * c.blue
+
+    /** Average brightness (0–1) of part of a picture. */
+    private fun ImageBitmap.brightness(x: Int, y: Int, w: Int, h: Int): Float {
+        val x0 = x.coerceIn(0, width - 1); val y0 = y.coerceIn(0, height - 1)
+        val ww = w.coerceIn(1, width - x0); val hh = h.coerceIn(1, height - y0)
+        val map = toPixelMap(x0, y0, ww, hh)
+        var sum = 0f; var n = 0
+        var j = 0
+        while (j < hh) { var i = 0; while (i < ww) { sum += lum(map[i, j]); n++; i += 6 }; j += 6 }
+        return if (n == 0) 0.5f else sum / n
+    }
+
+    /** Is the logo one dark colour (or one light colour)? Then it can switch to white/dark to suit the background. */
+    private fun ImageBitmap.monoTone(): Boolean? {
+        val map = toPixelMap()
+        var sum = 0f; var sat = 0f; var n = 0
+        var j = 0
+        while (j < height) { var i = 0; while (i < width) {
+            val c = map[i, j]
+            if (c.alpha > 0.5f) { sum += lum(c); sat += maxOf(c.red, c.green, c.blue) - minOf(c.red, c.green, c.blue); n++ }
+            i += 3 }; j += 3 }
+        if (n < 20 || sat / n > 0.22f) return null
+        val l = sum / n
+        return if (l < 0.45f) true else if (l > 0.7f) false else null   // true = dark logo, false = light logo
+    }
+
+    private fun DrawScope.image(img: ImageBitmap, x: Float, y: Float, w: Float, h: Float, tint: Color? = null) = drawImage(
+        img, srcOffset = androidx.compose.ui.unit.IntOffset.Zero, srcSize = IntSize(img.width, img.height),
+        dstOffset = androidx.compose.ui.unit.IntOffset(x.toInt(), y.toInt()), dstSize = IntSize(w.toInt(), h.toInt()),
+        colorFilter = tint?.let { androidx.compose.ui.graphics.ColorFilter.tint(it, androidx.compose.ui.graphics.BlendMode.SrcIn) },
+    )
+
     /**
-     * A verse picture. With [background] (the pastor's photo) and [logo]/[church] it becomes the church's
-     * branded card. [story] makes it 1080×1920 for Instagram / WhatsApp status; otherwise 1080×1350 (feed post).
+     * A verse picture. With the church's [background] photo, [logo], [pastor] photo and [design] it becomes the
+     * church's own card (like the ones churches post on Instagram). [story] = 1080×1920 for stories / status,
+     * otherwise 1080×1350 (feed post).
      */
     fun verseCard(
         tm: TextMeasurer, text: String, ref: String, scene: Scene, tamil: Boolean,
         background: ImageBitmap? = null, logo: ImageBitmap? = null, church: String = "", story: Boolean = false,
-    ): String {
+        pastor: ImageBitmap? = null, design: com.biblewordings.app.community.CardDesign = com.biblewordings.app.community.CardDesign(),
+        fonts: CardFonts? = null,
+    ): String = save(verseCardImage(tm, text, ref, scene, tamil, background, logo, church, story, pastor, design, fonts), "verse")
+
+    /** The verse card as a picture (for previews); [verseCard] saves it for sharing. */
+    fun verseCardImage(
+        tm: TextMeasurer, text: String, ref: String, scene: Scene, tamil: Boolean,
+        background: ImageBitmap? = null, logo: ImageBitmap? = null, church: String = "", story: Boolean = false,
+        pastor: ImageBitmap? = null, design: com.biblewordings.app.community.CardDesign = com.biblewordings.app.community.CardDesign(),
+        fonts: CardFonts? = null,
+    ): ImageBitmap {
         val h = if (story) 1920f else H
-        val img = draw(h) {
-            if (background != null) {
-                cover(background, h)
-                // Darken for readable text: a little overall, more towards the middle and bottom.
-                drawRect(Color.Black.copy(alpha = 0.30f))
-                drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f), 0.25f to Color.Transparent,
-                    0.6f to Color.Black.copy(alpha = 0.25f), 1f to Color.Black.copy(alpha = 0.7f)))
-            } else {
+        val img = ImageBitmap(W.toInt(), h.toInt())
+        val canvas = Canvas(img)
+        val size = Size(W, h)
+
+        // 1. Background.
+        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, canvas, size) {
+            if (background != null) cover(background, h)
+            else {
                 drawRect(Brush.verticalGradient(sky(scene)))
                 val c = Offset(W * 0.5f, h * 0.78f)
                 drawCircle(Brush.radialGradient(listOf(Color(0x96FFF0C8), Color.Transparent), c, W * 0.55f), W * 0.55f, c)
@@ -120,48 +169,96 @@ object ShareCards {
                 hill(h * 0.92f, h * 0.025f, 3f, 1.6f, Color.Black.copy(alpha = 0.63f))
                 drawRect(Color.Black.copy(alpha = 0.27f))
             }
-
-            // Church logo and name at the top.
-            var headerBottom = 110f
-            if (logo != null || church.isNotBlank()) {
-                var y = if (story) 150f else 70f
-                if (logo != null) {
-                    // Keep the logo's own shape (a wide wordmark stays wide) on a soft light panel,
-                    // so dark lettering reads on any background.
-                    val aspect = logo.width.toFloat() / logo.height
-                    val maxW = 440f; val maxH = if (aspect > 1.4f) 190f else 150f
-                    val lw = minOf(maxW, maxH * aspect); val lh = lw / aspect
-                    val pad = 18f
-                    val left = (W - lw) / 2f
-                    drawRoundRect(Color(0xF2FFF8EC), Offset(left - pad, y - pad), Size(lw + 2 * pad, lh + 2 * pad),
-                        androidx.compose.ui.geometry.CornerRadius(26f, 26f))
-                    drawImage(logo, srcOffset = androidx.compose.ui.unit.IntOffset.Zero, srcSize = IntSize(logo.width, logo.height),
-                        dstOffset = androidx.compose.ui.unit.IntOffset(left.toInt(), y.toInt()), dstSize = IntSize(lw.toInt(), lh.toInt()))
-                    y += lh + pad + 22f
-                }
-                if (church.isNotBlank()) {
-                    val n = tm.m(church, TextStyle(color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.SemiBold,
-                        textAlign = TextAlign.Center, letterSpacing = 1.sp), (W - 200).toInt())
-                    centered(n, y); y += n.size.height
-                }
-                headerBottom = y + 40f
-            }
-
-            val body = TextStyle(color = Color.White, textAlign = TextAlign.Center,
-                fontFamily = if (tamil) FontFamily.Default else FontFamily.Serif)
-            val refL = tm.m("— $ref", TextStyle(color = Color.White.copy(alpha = 0.9f), fontSize = 34.sp, fontWeight = FontWeight.Medium,
-                textAlign = TextAlign.Center, letterSpacing = 0.5.sp), (W - 160).toInt())
-            // The verse gets the room between the header and the reference/footer.
-            val bottomReserve = 150f
-            val room = (h - headerBottom - bottomReserve - 40 - refL.size.height).toInt()
-            val main = fit(tm, "“$text”", body, (W - 180).toInt(), room, if (tamil) 50f else 58f, 24f)
-            val block = main.size.height + 40 + refL.size.height
-            val top = max(headerBottom, headerBottom + (h - headerBottom - bottomReserve - block) / 2f)
-            centered(main, top)
-            centered(refL, top + main.size.height + 40)
-            footer(tm, h)
         }
-        return save(img, "verse")
+
+        // 2. Layout: pastor photo in a bottom corner, logo at the top or bottom, the verse in between.
+        val photoSide = if (pastor != null) design.photo else "none"
+        var pw = 0f; var ph = 0f
+        if (photoSide != "none" && pastor != null) {
+            val aspect = pastor.width.toFloat() / pastor.height
+            ph = h * (if (story) 0.30f else 0.38f); pw = ph * aspect
+            if (pw > W * 0.6f) { pw = W * 0.6f; ph = pw / aspect }
+        }
+        val photoX = if (photoSide == "left") 20f else W - pw - 20f
+        val photoY = h - ph
+
+        var lw = 0f; var lh = 0f; var lx = 0f; var ly = 0f
+        val logoTop = design.logo != "bottom"
+        if (logo != null) {
+            val aspect = logo.width.toFloat() / logo.height
+            val maxW = if (logoTop) 460f else 330f
+            val maxH = if (logoTop) (if (aspect > 1.4f) 200f else 170f) else 150f
+            lw = minOf(maxW, maxH * aspect); lh = lw / aspect
+            if (logoTop) { lx = (W - lw) / 2f; ly = if (story) 150f else 60f }
+            else {
+                lx = when (photoSide) { "right" -> 50f; "left" -> W - lw - 50f; else -> (W - lw) / 2f }
+                ly = h - lh - 60f
+            }
+        }
+        val nameOnly = logo == null && church.isNotBlank()
+        val textTop = when {
+            logo != null && logoTop -> ly + lh + 60f
+            nameOnly -> (if (story) 260f else 170f)
+            else -> if (story) 260f else 130f
+        }
+        val textBottom = h - maxOf(if (ph > 0) ph * 0.78f else 0f, if (logo != null && !logoTop) lh + 110f else 0f, 130f)
+
+        // 3. Text colour from how bright the background is behind the verse.
+        val behindText = img.brightness(90, textTop.toInt(), (W - 180).toInt(), (textBottom - textTop).toInt())
+        val darkText = background != null && behindText > 0.62f
+        val ink = if (darkText) Color(0xFF2A2018) else Color.White
+        val glow = if (darkText) Shadow(Color.White.copy(alpha = 0.55f), Offset(0f, 0f), 14f)
+            else Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 3f), 14f)
+
+        val lettering = when {
+            tamil -> "tamil"
+            design.lettering == "script" && text.length > 170 -> "elegant"
+            else -> design.lettering
+        }
+        val verseStyle = when (lettering) {
+            "tamil" -> TextStyle(color = ink, textAlign = TextAlign.Center, shadow = glow, fontFamily = FontFamily.Default)
+            "script" -> TextStyle(color = ink, textAlign = TextAlign.Center, shadow = glow, fontFamily = fonts?.script ?: FontFamily.Cursive)
+            "elegant" -> TextStyle(color = ink, textAlign = TextAlign.Center, shadow = glow, fontFamily = fonts?.serifItalic ?: FontFamily.Serif,
+                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontWeight = FontWeight.Medium)
+            else -> TextStyle(color = ink, textAlign = TextAlign.Center, shadow = glow, fontFamily = FontFamily.Serif)
+        }
+        val (start, min) = when (lettering) { "script" -> 92f to 44f; "elegant" -> 70f to 32f; "tamil" -> 50f to 24f; else -> 58f to 24f }
+        val refText = when (lettering) { "script" -> "~ $ref ~"; "elegant" -> "—  $ref  —"; else -> "— $ref" }
+        val refL = tm.m(refText, TextStyle(color = ink.copy(alpha = 0.95f), fontSize = 36.sp, fontWeight = FontWeight.SemiBold, shadow = glow,
+            textAlign = TextAlign.Center, letterSpacing = 1.5.sp, fontFamily = if (tamil) FontFamily.Default else fonts?.serif ?: FontFamily.Serif), (W - 160).toInt())
+        val quoted = if (lettering == "script") "\"$text\"" else "“$text”"
+        val main = fit(tm, quoted, verseStyle, (W - 180).toInt(), (textBottom - textTop - 34 - refL.size.height).toInt(), start, min)
+
+        val logoTone = logo?.monoTone()
+        val behindLogo = if (logo != null) img.brightness(lx.toInt(), ly.toInt(), lw.toInt(), lh.toInt()) else 0f
+
+        // 4. Everything on top of the background.
+        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, canvas, size) {
+            if (background != null && !darkText) {
+                // A gentle shade so white letters read well on busy photos.
+                drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.18f), 0.5f to Color.Black.copy(alpha = 0.28f), 1f to Color.Black.copy(alpha = 0.18f)))
+            }
+            if (logo != null) {
+                // One-colour logos switch to white on dark photos and dark on light ones; colourful logos stay as they are.
+                val tint = when (logoTone) {
+                    true -> if (behindLogo < 0.45f) Color.White else null
+                    false -> if (behindLogo > 0.6f) Color(0xFF2A2018) else null
+                    else -> null
+                }
+                image(logo, lx, ly, lw, lh, tint)
+            } else if (nameOnly) {
+                val n = tm.m(church, TextStyle(color = ink, fontSize = 34.sp, fontWeight = FontWeight.SemiBold, shadow = glow,
+                    textAlign = TextAlign.Center, letterSpacing = 2.sp, fontFamily = fonts?.serif ?: FontFamily.Serif), (W - 200).toInt())
+                centered(n, if (story) 170f else 80f)
+            }
+            val block = main.size.height + 34 + refL.size.height
+            val top = textTop + max(0f, (textBottom - textTop - block) / 2f)
+            centered(main, top)
+            centered(refL, top + main.size.height + 34)
+            if (pastor != null && photoSide != "none") image(pastor, photoX, photoY, pw, ph)
+            if (logo == null && church.isBlank() && pastor == null) footer(tm, h)
+        }
+        return img
     }
 
     suspend fun storyCard(tm: TextMeasurer, imagePath: String, title: String, keyText: String, keyRef: String, tamil: Boolean): String {

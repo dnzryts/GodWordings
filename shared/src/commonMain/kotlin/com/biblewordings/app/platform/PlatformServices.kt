@@ -48,6 +48,15 @@ interface PlatformServices {
     /** Shrinks a picture to fit inside [maxSide]×[maxSide], keeping its shape (no cropping), as JPEG. */
     fun fitJpeg(bytes: ByteArray, maxSide: Int, quality: Int = 90): ByteArray? = squareJpeg(bytes, maxSide)
 
+    /**
+     * Shrinks a picture to fit [maxSide], keeping see-through parts (saved as WebP/PNG).
+     * [clearBackground]: a plain background around a logo (e.g. white or cream) becomes see-through.
+     */
+    fun alphaImage(bytes: ByteArray, maxSide: Int, clearBackground: Boolean = false): ByteArray? = fitJpeg(bytes, maxSide)
+
+    /** Cuts the person/people out of a photo (background removed), or null if this phone can't. */
+    suspend fun cutOutPerson(bytes: ByteArray, maxSide: Int): ByteArray? = null
+
     /** Crops a photo to fill [width]×[height] (centre) and saves it as JPEG at [quality]. */
     fun coverJpeg(bytes: ByteArray, width: Int, height: Int, quality: Int = 82): ByteArray? = squareJpeg(bytes, width)
 

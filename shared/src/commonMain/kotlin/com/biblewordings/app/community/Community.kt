@@ -55,9 +55,18 @@ data class ChurchInfo(
     /** Church reading plan (ReadingPlans id) and its first day ("2026-12-20"). */
     val planId: String = "",
     val planStart: String = "",
+    /** Pastor's photo for verse cards (version, 0 = none) and the card design. */
+    val pastorAt: Long = 0,
+    val card: CardDesign = CardDesign(),
 ) {
     val hasContact: Boolean get() = listOf(address, mapUrl, phone, email, website, about).any { it.isNotBlank() }
 }
+
+/**
+ * How the church's verse cards look. [logo]: "top" or "bottom"; [photo]: pastor photo "left", "right" or "none";
+ * [lettering]: "script" (handwritten), "elegant" (italic serif) or "classic".
+ */
+data class CardDesign(val logo: String = "top", val photo: String = "right", val lettering: String = "elegant")
 
 /** A pastor's request to switch on the paid features. */
 data class ActivationRequest(
@@ -238,6 +247,7 @@ class Community(val auth: FireAuth, private val db: FireStore, private val keys:
             "verses" to AppJson.encodeToString(ListSerializer(DayVerse.serializer()), info.verses.sortedBy { it.date }.takeLast(60)),
             "logoAt" to info.logoAt, "backgrounds" to info.backgrounds.take(12),
             "planId" to info.planId, "planStart" to info.planStart,
+            "pastorAt" to info.pastorAt, "cardLogo" to info.card.logo, "cardPhoto" to info.card.photo, "cardLettering" to info.card.lettering,
             "settingsAt" to Clock.System.now(),
         )))
     }
@@ -668,6 +678,8 @@ class Community(val auth: FireAuth, private val db: FireStore, private val keys:
             d.str("verseTime"),
             runCatching { AppJson.decodeFromString(ListSerializer(DayVerse.serializer()), d.str("verses").ifBlank { "[]" }) }.getOrDefault(emptyList()),
             d.long("logoAt"), d.strings("backgrounds"), d.str("planId"), d.str("planStart"),
+            d.long("pastorAt"),
+            CardDesign(d.str("cardLogo").ifBlank { "top" }, d.str("cardPhoto").ifBlank { "right" }, d.str("cardLettering").ifBlank { "elegant" }),
         ))
     private fun activation(d: Doc) = ActivationRequest(
         d.id, d.str("churchName"), d.str("city"), d.str("uid"), d.str("name"), d.str("email"), d.str("contact"), d.str("note"), d.time("requestedAt"),

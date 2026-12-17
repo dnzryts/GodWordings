@@ -17,6 +17,10 @@ import kotlin.random.Random
 @OptIn(ExperimentalEncodingApi::class)
 object ChurchMedia {
     const val LOGO = "logo"
+    const val PASTOR = "pastor"
+
+    /** The phone couldn't remove the photo's background (e.g. the tool is still downloading). */
+    class CutOutFailed : Exception("Couldn't remove the photo's background")
     private val memory = mutableMapOf<String, ImageBitmap>()
 
     private fun file(churchId: String, id: String, version: Long) = "media/${churchId}_${id}_$version.jpg"
@@ -44,10 +48,31 @@ object ChurchMedia {
 
     /** Compresses and uploads a new logo, keeping its shape (wide wordmarks too). Returns the new logo version. */
     suspend fun uploadLogo(c: Community, churchId: String, picked: ByteArray): Long? {
-        val jpeg = Platform.services.fitJpeg(picked, 720) ?: return null
-        c.saveMedia(churchId, LOGO, "logo", Base64.encode(jpeg))
+        // Keeps see-through parts; a plain white/cream box around the logo is made see-through too.
+        val img = Platform.services.alphaImage(picked, 720, clearBackground = true) ?: return null
+        c.saveMedia(churchId, LOGO, "logo", Base64.encode(img))
         val version = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
-        AppFiles.writeBytes(file(churchId, LOGO, version), jpeg)
+        AppFiles.writeBytes(file(churchId, LOGO, version), img)
+        return version
+    }
+
+    /**
+     * Uploads the pastor's photo for verse cards. With [removeBackground] the phone cuts the people out
+     * (throws [CutOutFailed] if it can't); otherwise the photo is used as it is (a PNG with a see-through
+     * background works best). Returns the new version.
+     */
+    suspend fun uploadPastor(c: Community, churchId: String, picked: ByteArray, removeBackground: Boolean): Long {
+        var side = 1000
+        var img: ByteArray
+        while (true) {
+            img = if (removeBackground) Platform.services.cutOutPerson(picked, side) ?: throw CutOutFailed()
+            else Platform.services.alphaImage(picked, side) ?: throw IllegalStateException("Couldn't read the photo")
+            if (img.size < 650_000 || side <= 500) break
+            side -= 200
+        }
+        c.saveMedia(churchId, PASTOR, "pastor", Base64.encode(img))
+        val version = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+        AppFiles.writeBytes(file(churchId, PASTOR, version), img)
         return version
     }
 

@@ -98,6 +98,8 @@ dependencies {
     // Instant notifications (Firebase Cloud Messaging); sent by push-worker/ on Cloudflare.
     implementation(platform("com.google.firebase:firebase-bom:33.16.0"))
     implementation("com.google.firebase:firebase-messaging")
+    // Removes the background from the pastor's photo for verse cards (on the phone, free).
+    implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
     implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     debugImplementation("androidx.compose.ui:ui-tooling")

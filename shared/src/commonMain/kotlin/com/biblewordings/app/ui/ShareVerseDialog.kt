@@ -54,7 +54,11 @@ fun ShareVerseDialog(text: String, ref: String, tamil: Boolean, scene: Scene, ch
     val current by CommunityHub.current.collectAsState()
     val church = churches.orEmpty().firstOrNull { it.church.id == churchId }?.church ?: current?.church
     val backgrounds = church?.info?.backgrounds.orEmpty()
-    val hasBrand = church != null && (church.info.logoAt > 0 || backgrounds.isNotEmpty())
+    val hasBrand = church != null && (church.info.logoAt > 0 || backgrounds.isNotEmpty() || church.info.pastorAt > 0)
+    val hasPastor = church != null && church.info.pastorAt > 0 && church.info.card.photo != "none"
+    var withPastor by remember(church?.id) { mutableStateOf(hasPastor) }
+    val pastorImg = if (hasPastor) rememberChurchImage(church!!.id, ChurchMedia.PASTOR, church.info.pastorAt) else null
+    val fonts = rememberCardFonts()
 
     // "" = the app's own picture; otherwise a background id of the church.
     var bg by remember(church?.id) { mutableStateOf(backgrounds.firstOrNull().orEmpty()) }
@@ -75,6 +79,9 @@ fun ShareVerseDialog(text: String, ref: String, tamil: Boolean, scene: Scene, ch
                     logo = if (brand) logo else null,
                     church = if (brand && church != null) church.name else "",
                     story = story,
+                    pastor = if (brand && withPastor) pastorImg else null,
+                    design = church?.info?.card ?: com.biblewordings.app.community.CardDesign(),
+                    fonts = fonts,
                 )
                 val caption = "“$text” — $ref" + (if (brand && church != null) "\n\n${church.name}" else "")
                 if (target == null) platform.shareFile(path, "image/png", caption) else platform.shareFileTo(path, "image/png", caption, target)
@@ -109,6 +116,10 @@ fun ShareVerseDialog(text: String, ref: String, tamil: Boolean, scene: Scene, ch
                 if (church != null && hasBrand) Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("Church logo & name", "சபை சின்னம் & பெயர்"), Modifier.weight(1f))
                     Switch(brand, { brand = it })
+                }
+                if (brand && hasPastor) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Pastor's photo", "போதகரின் படம்"), Modifier.weight(1f))
+                    Switch(withPastor, { withPastor = it })
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(!story, { story = false }, label = { Text(tr("Post (4:5)", "பதிவு (4:5)")) })
@@ -149,3 +160,15 @@ private fun Thumb(selected: Boolean, onClick: () -> Unit, content: @Composable (
             modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(18.dp).background(MaterialTheme.colorScheme.primary, CircleShape).padding(2.dp))
     }
 }
+
+/** The card's lettering: Great Vibes (script) and Cormorant Garamond (serif), OFL fonts bundled with the app. */
+@Composable
+internal fun rememberCardFonts(): ShareCards.CardFonts = ShareCards.CardFonts(
+    script = androidx.compose.ui.text.font.FontFamily(org.jetbrains.compose.resources.Font(com.biblewordings.app.res.Res.font.greatvibes)),
+    serif = androidx.compose.ui.text.font.FontFamily(
+        org.jetbrains.compose.resources.Font(com.biblewordings.app.res.Res.font.cormorant, androidx.compose.ui.text.font.FontWeight.Normal),
+        org.jetbrains.compose.resources.Font(com.biblewordings.app.res.Res.font.cormorant, androidx.compose.ui.text.font.FontWeight.SemiBold)),
+    serifItalic = androidx.compose.ui.text.font.FontFamily(
+        org.jetbrains.compose.resources.Font(com.biblewordings.app.res.Res.font.cormorant_italic, androidx.compose.ui.text.font.FontWeight.Medium,
+            androidx.compose.ui.text.font.FontStyle.Italic)),
+)
