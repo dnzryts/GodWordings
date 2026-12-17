@@ -31,7 +31,7 @@ jobs:
       - name: Compile tests
         run: ./gradlew :shared:compileTestKotlinJvm
       - name: Run tests against emulators
-        run: npx -y firebase-tools@latest emulators:exec --project demo-godwordings --only auth,firestore "./gradlew :shared:jvmTest --info"
+        run: npx -y firebase-tools@14 emulators:exec --project demo-godwordings --only auth,firestore "./gradlew :shared:jvmTest --info"
       - name: Upload test report
         if: always()
         uses: actions/upload-artifact@v4
