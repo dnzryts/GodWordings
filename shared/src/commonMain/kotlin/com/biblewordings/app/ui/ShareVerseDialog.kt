@@ -1,5 +1,8 @@
 package com.biblewordings.app.ui
 
+import com.biblewordings.app.res.greatvibes
+import com.biblewordings.app.res.cormorant
+import com.biblewordings.app.res.cormorant_italic
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
