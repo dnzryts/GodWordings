@@ -36,7 +36,7 @@ data class Settings(
     val readBook: Int = 43,       // last read position (John 1 by default)
     val readChapter: Int = 1,
     val readerFontSp: Int = 18,
-    val readerTheme: Int = 0,      // 0 paper, 1 sepia, 2 night
+    val readerTheme: Int = 3,      // 0 paper, 1 sepia, 2 night, 3 auto (follows the phone's light/dark setting)
     val lockEnabled: Boolean = false,
     val avatar: String = "",
     val videoAlerts: Boolean = true,       // "" initials · "photo:<stamp>" · "emoji:<symbol>:<colour index>"
@@ -76,7 +76,8 @@ class Prefs {
         val SECOND_LANG = stringPreferencesKey("second_lang")
         val READ_POS = stringPreferencesKey("read_pos")
         val READER_FONT = intPreferencesKey("reader_font")
-        val READER_THEME = intPreferencesKey("reader_theme")
+        // New key so everyone starts on "auto" (follow the phone); the old key had no auto option.
+        val READER_THEME = intPreferencesKey("reader_theme_v2")
         val LOCK = booleanPreferencesKey("app_lock")
         val AVATAR = stringPreferencesKey("avatar")
         val VIDEO_ALERTS = booleanPreferencesKey("video_alerts")
@@ -106,7 +107,7 @@ class Prefs {
         readBook = this[K.READ_POS]?.substringBefore(':')?.toIntOrNull()?.coerceIn(1, 66) ?: 43,
         readChapter = this[K.READ_POS]?.substringAfter(':')?.toIntOrNull()?.coerceAtLeast(1) ?: 1,
         readerFontSp = this[K.READER_FONT] ?: 18,
-        readerTheme = this[K.READER_THEME] ?: 0,
+        readerTheme = this[K.READER_THEME] ?: 3,
         lockEnabled = this[K.LOCK] ?: false,
         avatar = this[K.AVATAR] ?: "",
         videoAlerts = this[K.VIDEO_ALERTS] ?: true,
@@ -146,7 +147,7 @@ class Prefs {
     suspend fun setVideoAlerts(on: Boolean) = dataStore.edit { it[K.VIDEO_ALERTS] = on }
     suspend fun setAvatar(a: String) = dataStore.edit { it[K.AVATAR] = a }
     suspend fun setLock(on: Boolean) = dataStore.edit { it[K.LOCK] = on }
-    suspend fun setReaderTheme(t: Int) = dataStore.edit { it[K.READER_THEME] = t.mod(3) }
+    suspend fun setReaderTheme(t: Int) = dataStore.edit { it[K.READER_THEME] = t.mod(4) }
 
     /** All settings as JSON, for backup (same shape as before: [{k, t, v}]). */
     suspend fun exportAll(): kotlinx.serialization.json.JsonArray = kotlinx.serialization.json.buildJsonArray {

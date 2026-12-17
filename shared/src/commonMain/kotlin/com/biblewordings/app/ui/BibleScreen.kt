@@ -76,6 +76,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TextDecrease
 import androidx.compose.material.icons.filled.TextIncrease
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -211,14 +212,15 @@ fun BibleScreen(
 }
 
 @Composable
-private fun TranslationPicker(state: AppState, s: Settings) {
+private fun TranslationPicker(state: AppState, s: Settings, tint: Color = Color.Unspecified) {
     var open by remember { mutableStateOf(false) }
     val choices = Translation.forLang(s.lang)
     Box {
         AssistChip(
             onClick = { if (choices.size > 1) open = true },
-            label = { Text(s.bible.short) },
-            trailingIcon = { if (choices.size > 1) Icon(Icons.Filled.ArrowDropDown, null) },
+            label = { Text(s.bible.short, color = tint) },
+            trailingIcon = { if (choices.size > 1) Icon(Icons.Filled.ArrowDropDown, null, tint = if (tint == Color.Unspecified) LocalContentColor.current else tint) },
+            border = if (tint == Color.Unspecified) androidx.compose.material3.AssistChipDefaults.assistChipBorder(true) else androidx.compose.foundation.BorderStroke(1.dp, tint.copy(alpha = 0.5f)),
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             choices.forEach { t ->
@@ -239,6 +241,11 @@ private val PAPER = listOf(
     PaperTheme(Color(0xFF141414), Color(0xFFD9D4CA), Color(0xFF8E887E), Color(0xFF9FD3F5), Color(0xFF1A3446), Color(0xFF3A3220)),
 )
 
+/** Page colours to use: the chosen one, or (auto) paper by day and night colours when the phone is in dark mode. */
+@Composable
+private fun paperIndex(s: Settings): Int =
+    if (s.readerTheme == 3) (if (androidx.compose.foundation.isSystemInDarkTheme()) 2 else 0) else s.readerTheme.coerceIn(0, 2)
+
 /** Hides the status & navigation bars and keeps the screen on while reading (per platform). */
 @Composable
 internal fun ImmersiveEffect(on: Boolean) = LocalPlatform.current.Immersive(on)
@@ -257,7 +264,7 @@ private fun Reader(
     val startPage = remember { state.bible.pageOf(posBook, posChapter) }
     val pager = rememberPagerState(initialPage = startPage) { pages.size }
     val scope = rememberCoroutineScope()
-    val paper = PAPER[s.readerTheme.coerceIn(0, 2)]
+    val paper = PAPER[paperIndex(s)]
     var controls by remember { mutableStateOf(true) }
 
     ImmersiveEffect(immersive)
@@ -320,7 +327,8 @@ private fun Reader(
                     onPrev = { scope.launch { pager.animateScrollToPage((pager.currentPage - 1).coerceAtLeast(0)) } },
                     onNext = { scope.launch { pager.animateScrollToPage((pager.currentPage + 1).coerceAtMost(pages.size - 1)) } },
                     onFont = { state.setReaderFont(s.readerFontSp + it) },
-                    onTheme = { state.setReaderTheme(s.readerTheme + 1) })
+                    // Auto → Paper → Sepia → Night → Auto
+                    onTheme = { state.setReaderTheme(when (s.readerTheme) { 3 -> 0; 0 -> 1; 1 -> 2; else -> 3 }) })
             }
         }
         if (immersive && !controls) {
@@ -354,7 +362,7 @@ private fun ReaderToolbar(
                 Text("$chapter", fontWeight = FontWeight.Bold, color = paper.text); Icon(Icons.Filled.ArrowDropDown, null, tint = paper.text)
             }
             Spacer(Modifier.weight(1f))
-            TranslationPicker(state, s)
+            TranslationPicker(state, s, paper.text)
             IconButton(onClick = onSearch) { Icon(Icons.Filled.Search, tr("Search", "தேடு"), tint = paper.text) }
             if (!immersive) IconButton(onClick = { onImmersive(true) }) {
                 Icon(Icons.Filled.Fullscreen, tr("Reading mode", "வாசிப்பு முறை"), tint = paper.accent)
@@ -384,6 +392,11 @@ private fun ReaderBottomBar(s: Settings, paper: PaperTheme, onPrev: () -> Unit, 
             Text("${s.readerFontSp}", color = paper.sub)
             IconButton(onClick = { onFont(2) }) { Icon(Icons.Filled.TextIncrease, "A+", tint = paper.text) }
             IconButton(onClick = onTheme) { Icon(Icons.Filled.Contrast, tr("Page colour", "பக்க நிறம்"), tint = paper.text) }
+            Text(
+                when (s.readerTheme) {
+                    3 -> tr("Auto", "தானியங்கி"); 0 -> tr("Paper", "வெள்ளை"); 1 -> tr("Sepia", "பழுப்பு"); else -> tr("Night", "இரவு")
+                }, color = paper.sub, style = MaterialTheme.typography.labelMedium,
+            )
             Spacer(Modifier.weight(1f))
             IconButton(onClick = onNext) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, tr("Next", "அடுத்த"), tint = paper.text) }
         }
@@ -456,7 +469,7 @@ private fun ChapterPage(
             val mark = marks[Mark.keyOf(bookN, chapter, n)]
             val bg = when {
                 isSel -> paper.selected
-                mark != null && mark.color > 0 -> HIGHLIGHTS[mark.color - 1].copy(alpha = if (s.readerTheme == 2) 0.28f else 0.42f)
+                mark != null && mark.color > 0 -> HIGHLIGHTS[mark.color - 1].copy(alpha = if (paperIndex(s) == 2) 0.28f else 0.42f)
                 highlight == n -> paper.mark
                 else -> Color.Transparent
             }
