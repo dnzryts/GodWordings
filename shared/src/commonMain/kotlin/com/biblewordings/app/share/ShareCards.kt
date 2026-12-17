@@ -176,16 +176,16 @@ object ShareCards {
         val frame = design.frame
         var pw = 0f; var ph = 0f
         if (photoSide != "none" && pastor != null) {
-            if (frame == "circle") { ph = h * (if (story) 0.24f else 0.30f); pw = ph }
+            if (frame == "circle") { ph = if (story) 250f else 230f; pw = ph }   // a small, neat portrait
             else {
                 val aspect = pastor.width.toFloat() / pastor.height
-                ph = h * (if (story) 0.30f else 0.38f); pw = ph * aspect
+                ph = h * (if (story) 0.26f else 0.30f); pw = ph * aspect
                 if (pw > W * 0.6f) { pw = W * 0.6f; ph = pw / aspect }
             }
         }
-        val edge = when (frame) { "circle" -> 40f; "fade" -> 0f; else -> 20f }
+        val edge = when (frame) { "circle" -> 56f; "fade" -> 0f; else -> 20f }
         val photoX = if (photoSide == "left") edge else W - pw - edge
-        val photoY = h - ph - (if (frame == "circle") 40f else 0f)
+        val photoY = h - ph - (if (frame == "circle") (if (story) 110f else 56f) else 0f)
 
         var lw = 0f; var lh = 0f; var lx = 0f; var ly = 0f
         val logoTop = design.logo != "bottom"
@@ -268,8 +268,11 @@ object ShareCards {
                     val sy = if (pastor.height > pastor.width) ((pastor.height - side) * 0.15f).toInt() else 0
                     val r = pw / 2f
                     val center = Offset(photoX + r, photoY + r)
-                    drawCircle(Color.Black.copy(alpha = 0.35f), r + 14f, center + Offset(0f, 6f))
-                    drawCircle(Color.White.copy(alpha = 0.92f), r + 7f, center)
+                    // Soft glow, a thin warm-gold ring and a fine light inner line.
+                    drawCircle(Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.38f), Color.Transparent), center + Offset(0f, 8f), r + 34f), r + 34f, center + Offset(0f, 8f))
+                    drawCircle(Brush.linearGradient(listOf(Color(0xFFF7E3A1), Color(0xFFC9973F), Color(0xFFF3D98B), Color(0xFFB07D2E)),
+                        start = center - Offset(r, r), end = center + Offset(r, r)), r + 8f, center)
+                    drawCircle(Color.White.copy(alpha = 0.85f), r + 1.5f, center)
                     clipPath(Path().apply { addOval(androidx.compose.ui.geometry.Rect(center, r)) }) {
                         drawImage(pastor, srcOffset = androidx.compose.ui.unit.IntOffset(sx, sy), srcSize = IntSize(side, side),
                             dstOffset = androidx.compose.ui.unit.IntOffset(photoX.toInt(), photoY.toInt()), dstSize = IntSize(pw.toInt(), ph.toInt()))
