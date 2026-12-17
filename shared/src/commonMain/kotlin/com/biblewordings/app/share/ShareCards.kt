@@ -173,14 +173,19 @@ object ShareCards {
 
         // 2. Layout: pastor photo in a bottom corner, logo at the top or bottom, the verse in between.
         val photoSide = if (pastor != null) design.photo else "none"
+        val frame = design.frame
         var pw = 0f; var ph = 0f
         if (photoSide != "none" && pastor != null) {
-            val aspect = pastor.width.toFloat() / pastor.height
-            ph = h * (if (story) 0.30f else 0.38f); pw = ph * aspect
-            if (pw > W * 0.6f) { pw = W * 0.6f; ph = pw / aspect }
+            if (frame == "circle") { ph = h * (if (story) 0.24f else 0.30f); pw = ph }
+            else {
+                val aspect = pastor.width.toFloat() / pastor.height
+                ph = h * (if (story) 0.30f else 0.38f); pw = ph * aspect
+                if (pw > W * 0.6f) { pw = W * 0.6f; ph = pw / aspect }
+            }
         }
-        val photoX = if (photoSide == "left") 20f else W - pw - 20f
-        val photoY = h - ph
+        val edge = when (frame) { "circle" -> 40f; "fade" -> 0f; else -> 20f }
+        val photoX = if (photoSide == "left") edge else W - pw - edge
+        val photoY = h - ph - (if (frame == "circle") 40f else 0f)
 
         var lw = 0f; var lh = 0f; var lx = 0f; var ly = 0f
         val logoTop = design.logo != "bottom"
@@ -201,7 +206,7 @@ object ShareCards {
             nameOnly -> (if (story) 260f else 170f)
             else -> if (story) 260f else 130f
         }
-        val textBottom = h - maxOf(if (ph > 0) ph * 0.78f else 0f, if (logo != null && !logoTop) lh + 110f else 0f, 130f)
+        val textBottom = h - maxOf(if (ph > 0) (if (frame == "circle") ph + 70f else ph * 0.78f) else 0f, if (logo != null && !logoTop) lh + 110f else 0f, 130f)
 
         // 3. Text colour from how bright the background is behind the verse.
         val behindText = img.brightness(90, textTop.toInt(), (W - 180).toInt(), (textBottom - textTop).toInt())
@@ -255,7 +260,35 @@ object ShareCards {
             val top = textTop + max(0f, (textBottom - textTop - block) / 2f)
             centered(main, top)
             centered(refL, top + main.size.height + 34)
-            if (pastor != null && photoSide != "none") image(pastor, photoX, photoY, pw, ph)
+            if (pastor != null && photoSide != "none") when (frame) {
+                "circle" -> {
+                    // A round portrait: the top-centre square of the photo (where faces usually are), with a white ring.
+                    val side = minOf(pastor.width, pastor.height)
+                    val sx = (pastor.width - side) / 2
+                    val sy = if (pastor.height > pastor.width) ((pastor.height - side) * 0.15f).toInt() else 0
+                    val r = pw / 2f
+                    val center = Offset(photoX + r, photoY + r)
+                    drawCircle(Color.Black.copy(alpha = 0.35f), r + 14f, center + Offset(0f, 6f))
+                    drawCircle(Color.White.copy(alpha = 0.92f), r + 7f, center)
+                    clipPath(Path().apply { addOval(androidx.compose.ui.geometry.Rect(center, r)) }) {
+                        drawImage(pastor, srcOffset = androidx.compose.ui.unit.IntOffset(sx, sy), srcSize = IntSize(side, side),
+                            dstOffset = androidx.compose.ui.unit.IntOffset(photoX.toInt(), photoY.toInt()), dstSize = IntSize(pw.toInt(), ph.toInt()))
+                    }
+                }
+                "fade" -> {
+                    // Soft edges: the photo fades into the background.
+                    val rect = androidx.compose.ui.geometry.Rect(photoX, photoY, photoX + pw, photoY + ph)
+                    drawContext.canvas.saveLayer(rect, androidx.compose.ui.graphics.Paint())
+                    image(pastor, photoX, photoY, pw, ph)
+                    val c = Offset(photoX + pw / 2f, photoY + ph * 0.55f)
+                    drawRect(
+                        Brush.radialGradient(0f to Color.Black, 0.62f to Color.Black, 1f to Color.Transparent, center = c, radius = maxOf(pw, ph) * 0.62f),
+                        topLeft = rect.topLeft, size = rect.size, blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                    )
+                    drawContext.canvas.restore()
+                }
+                else -> image(pastor, photoX, photoY, pw, ph)
+            }
             if (logo == null && church.isBlank() && pastor == null) footer(tm, h)
         }
         return img

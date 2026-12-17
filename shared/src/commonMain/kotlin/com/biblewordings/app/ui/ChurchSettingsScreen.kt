@@ -279,7 +279,7 @@ internal fun ChurchSettingsOverlay(c: Community, mc: MyChurch, s: Settings, onCl
                             platform.pickImage { bytes ->
                                 if (bytes != null) { uploading = true; photoNote = null; scope.launch {
                                     runCatching { com.biblewordings.app.community.ChurchMedia.uploadPastor(c, ch.id, bytes, removeBg) }
-                                        .onSuccess { v -> change(info.copy(pastorAt = v)) }
+                                        .onSuccess { v -> change(info.copy(pastorAt = v, card = info.card.copy(frame = if (removeBg) "cutout" else "circle"))) }
                                         .onFailure { e ->
                                             if (e is com.biblewordings.app.community.ChurchMedia.CutOutFailed)
                                                 photoNote = cutOutFailed + (e.cause?.message?.let { "\n($it)" } ?: "")
@@ -315,6 +315,12 @@ internal fun ChurchSettingsOverlay(c: Community, mc: MyChurch, s: Settings, onCl
                         FilterChip(info.card.photo == "left", { change(info.copy(card = info.card.copy(photo = "left"))) }, label = { Text(tr("Bottom left", "கீழ் இடது")) })
                         FilterChip(info.card.photo == "right", { change(info.copy(card = info.card.copy(photo = "right"))) }, label = { Text(tr("Bottom right", "கீழ் வலது")) })
                         FilterChip(info.card.photo == "none", { change(info.copy(card = info.card.copy(photo = "none"))) }, label = { Text(tr("Don't show", "காட்ட வேண்டாம்")) })
+                    }
+                    Text(tr("Photo style", "படத்தின் வடிவம்"), style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(info.card.frame == "circle", { change(info.copy(card = info.card.copy(frame = "circle"))) }, label = { Text(tr("Circle", "வட்டம்")) })
+                        FilterChip(info.card.frame == "fade", { change(info.copy(card = info.card.copy(frame = "fade"))) }, label = { Text(tr("Soft fade", "மென்மையான ஓரம்")) })
+                        FilterChip(info.card.frame == "cutout", { change(info.copy(card = info.card.copy(frame = "cutout"))) }, label = { Text(tr("Cut-out", "பின்னணி இல்லாமல்")) })
                     }
                     Text(tr("Lettering", "எழுத்து வடிவம்"), style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
