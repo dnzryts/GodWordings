@@ -120,10 +120,14 @@ import kotlinx.datetime.DatePeriod
 
 /** The Church tab: news, groups, the pastor, sermon videos and sermon notes. */
 @Composable
-fun ChurchTabScreen(state: AppState, s: Settings, onOpenVideo: (String) -> Unit, onEditNote: (com.biblewordings.app.data.Note) -> Unit) {
+fun ChurchTabScreen(
+    state: AppState, s: Settings, onOpenVideo: (String) -> Unit, onEditNote: (com.biblewordings.app.data.Note) -> Unit,
+    onBibleAt: (Int, Int) -> Unit = { _, _ -> },
+) {
     var page by rememberSaveable { mutableIntStateOf(0) }
     val pages = listOf(
         tr("News", "செய்திகள்"),
+        tr("Together", "ஒன்றாக"),
         tr("Groups", "குழுக்கள்"),
         tr("Pastor", "போதகர்"),
         tr("Sermons", "பிரசங்கம்"),
@@ -136,9 +140,10 @@ fun ChurchTabScreen(state: AppState, s: Settings, onOpenVideo: (String) -> Unit,
         Box(Modifier.weight(1f)) {
             when (page) {
                 0 -> CommunityGate(s) { c, mc -> NewsPage(c, mc, s) }
-                1 -> CommunityGate(s) { c, mc -> GroupsPage(c, mc, s) }
-                2 -> CommunityGate(s) { c, mc -> PastorPage(c, mc, s) }
-                3 -> VideosScreen(state, s, onOpenVideo)
+                1 -> CommunityGate(s) { c, mc -> TogetherPage(c, mc, s, onBibleAt) }
+                2 -> CommunityGate(s) { c, mc -> GroupsPage(c, mc, s) }
+                3 -> CommunityGate(s) { c, mc -> PastorPage(c, mc, s) }
+                4 -> VideosScreen(state, s, onOpenVideo)
                 else -> NotesScreen(state, s, onEditNote)
             }
         }
@@ -179,7 +184,7 @@ internal fun ErrorText(text: String?) {
 }
 
 @Composable
-private fun ago(i: Instant?, lang: Lang): String {
+internal fun ago(i: Instant?, lang: Lang): String {
     i ?: return ""
     val mins = (Clock.System.now() - i).inWholeMinutes
     return when {
@@ -646,6 +651,7 @@ private fun NewsPage(c: Community, mc: MyChurch, s: Settings) {
         LazyColumn(contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { TrialReminder(c, mc) }
             item { ChurchInfoCard(mc, s) }
+            item { DayVerseCard(c, mc, s) }
             item { MeetingsSection(c, mc, s, reload) }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {

@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -129,7 +130,7 @@ object ShareCards {
                     val left = (W - size) / 2f
                     drawCircle(Color.White.copy(alpha = 0.9f), size / 2f + 5f, Offset(W / 2f, y + size / 2f))
                     val clip = Path().apply { addOval(androidx.compose.ui.geometry.Rect(left, y, left + size, y + size)) }
-                    androidx.compose.ui.graphics.drawscope.clipPath(clip) {
+                    clipPath(clip) {
                         drawImage(logo, dstOffset = androidx.compose.ui.unit.IntOffset(left.toInt(), y.toInt()), dstSize = IntSize(size.toInt(), size.toInt()))
                     }
                     y += size + 16f

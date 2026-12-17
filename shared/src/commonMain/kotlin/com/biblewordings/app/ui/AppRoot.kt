@@ -184,7 +184,8 @@ fun AppRoot(initialTab: Int) {
                         immersive = readingMode, onImmersive = { readingMode = it })
                     Tabs.STORIES -> StoriesScreen(state, settings) { openStoryId = it }
                     Tabs.PRAY -> PrayScreen(state, settings) { sub = SUB_CHURCH }
-                    Tabs.SERMONS -> ChurchTabScreen(state, settings, onOpenVideo = { openVideoId = it }, onEditNote = { editing = it })
+                    Tabs.SERMONS -> ChurchTabScreen(state, settings, onOpenVideo = { openVideoId = it }, onEditNote = { editing = it },
+                        onBibleAt = { b, c -> bibleTarget = BibleTarget(b, c, 0); tab = Tabs.BIBLE })
                 }
             }
         }

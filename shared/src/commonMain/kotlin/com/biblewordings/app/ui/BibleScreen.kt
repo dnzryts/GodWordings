@@ -397,6 +397,8 @@ private fun ChapterPage(
 ) {
     val platform = LocalPlatform.current
     val tm = rememberTextMeasurer()
+    var imageShare by remember { mutableStateOf<Pair<PendingShare.Verse, com.biblewordings.app.data.Scene>?>(null) }
+    imageShare?.let { (v, sc) -> ShareVerseDialog(v.text, v.ref, v.tamil, sc) { imageShare = null } }
     val clipboard = LocalClipboardManager.current
     val book = state.bible.book(bookN)
     val other = s.bibleFor(s.second)
@@ -495,11 +497,8 @@ private fun ChapterPage(
                         onShare = { shareText("“$text”\n— $ref (${s.bible.short})\n\n📖 Bible Wordings"); selected = 0 },
                         onImage = {
                             selected = 0
-                            scope.launch {
-                                val scene = com.biblewordings.app.data.Scene.entries[(bookN + chapter) % 5]
-                                val path = ShareCards.verseCard(tm, text, ref, scene, s.bible.lang == Lang.TA)
-                                platform.shareFile(path, "image/png", "“$text” — $ref")
-                            }
+                            // Same share card as Today: church logo/name and backgrounds, Instagram / WhatsApp.
+                            imageShare = PendingShare.Verse(text, ref, s.bible.lang == Lang.TA) to com.biblewordings.app.data.Scene.entries[(bookN + chapter) % 5]
                         },
                         onCopy = { clipboard.setText(AnnotatedString("“$text” — $ref")); platform.toast("✓"); selected = 0 },
                     )
