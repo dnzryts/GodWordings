@@ -126,14 +126,18 @@ object ShareCards {
             if (logo != null || church.isNotBlank()) {
                 var y = if (story) 150f else 70f
                 if (logo != null) {
-                    val size = 132f
-                    val left = (W - size) / 2f
-                    drawCircle(Color.White.copy(alpha = 0.9f), size / 2f + 5f, Offset(W / 2f, y + size / 2f))
-                    val clip = Path().apply { addOval(androidx.compose.ui.geometry.Rect(left, y, left + size, y + size)) }
-                    clipPath(clip) {
-                        drawImage(logo, dstOffset = androidx.compose.ui.unit.IntOffset(left.toInt(), y.toInt()), dstSize = IntSize(size.toInt(), size.toInt()))
-                    }
-                    y += size + 16f
+                    // Keep the logo's own shape (a wide wordmark stays wide) on a soft light panel,
+                    // so dark lettering reads on any background.
+                    val aspect = logo.width.toFloat() / logo.height
+                    val maxW = 440f; val maxH = if (aspect > 1.4f) 190f else 150f
+                    val lw = minOf(maxW, maxH * aspect); val lh = lw / aspect
+                    val pad = 18f
+                    val left = (W - lw) / 2f
+                    drawRoundRect(Color(0xF2FFF8EC), Offset(left - pad, y - pad), Size(lw + 2 * pad, lh + 2 * pad),
+                        androidx.compose.ui.geometry.CornerRadius(26f, 26f))
+                    drawImage(logo, srcOffset = androidx.compose.ui.unit.IntOffset.Zero, srcSize = IntSize(logo.width, logo.height),
+                        dstOffset = androidx.compose.ui.unit.IntOffset(left.toInt(), y.toInt()), dstSize = IntSize(lw.toInt(), lh.toInt()))
+                    y += lh + pad + 22f
                 }
                 if (church.isNotBlank()) {
                     val n = tm.m(church, TextStyle(color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.SemiBold,

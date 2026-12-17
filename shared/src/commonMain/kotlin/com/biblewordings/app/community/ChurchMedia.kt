@@ -42,9 +42,9 @@ object ChurchMedia {
 
     fun logo(church: Church): suspend () -> ImageBitmap? = { if (church.info.logoAt > 0) image(church.id, LOGO, church.info.logoAt) else null }
 
-    /** Compresses and uploads a new logo (square). Returns the new logo version, or null on failure. */
+    /** Compresses and uploads a new logo, keeping its shape (wide wordmarks too). Returns the new logo version. */
     suspend fun uploadLogo(c: Community, churchId: String, picked: ByteArray): Long? {
-        val jpeg = Platform.services.squareJpeg(picked, 320) ?: return null
+        val jpeg = Platform.services.fitJpeg(picked, 720) ?: return null
         c.saveMedia(churchId, LOGO, "logo", Base64.encode(jpeg))
         val version = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
         AppFiles.writeBytes(file(churchId, LOGO, version), jpeg)

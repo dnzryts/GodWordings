@@ -112,9 +112,9 @@ internal fun ChurchSettingsOverlay(c: Community, mc: MyChurch, s: Settings, onCl
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val logo = if (info.logoAt > 0) com.biblewordings.app.community.rememberChurchImage(ch.id, com.biblewordings.app.community.ChurchMedia.LOGO, info.logoAt) else null
-                    Box(Modifier.size(72.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
+                    Box(Modifier.size(112.dp, 72.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFFFF8EC)).padding(6.dp),
                         contentAlignment = Alignment.Center) {
-                        if (logo != null) androidx.compose.foundation.Image(logo, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                        if (logo != null) androidx.compose.foundation.Image(logo, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                         else Text(ch.name.take(1).uppercase(), style = MaterialTheme.typography.headlineMedium)
                     }
                     Spacer(Modifier.size(14.dp))
@@ -382,7 +382,11 @@ private fun dayLabel(date: String, today: kotlinx.datetime.LocalDate): String {
 @Composable
 internal fun ChurchLogo(church: com.biblewordings.app.community.Church, size: androidx.compose.ui.unit.Dp) {
     val logo = if (church.info.logoAt > 0) com.biblewordings.app.community.rememberChurchImage(church.id, com.biblewordings.app.community.ChurchMedia.LOGO, church.info.logoAt) else null
-    if (logo != null) androidx.compose.foundation.Image(logo, church.name,
-        Modifier.size(size).clip(androidx.compose.foundation.shape.CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+    if (logo != null) {
+        val aspect = (logo.width.toFloat() / logo.height).coerceIn(0.5f, 3.5f)
+        Box(Modifier.height(size).width(size * aspect).clip(RoundedCornerShape(6.dp)).background(Color(0xFFFFF8EC)).padding(2.dp)) {
+            androidx.compose.foundation.Image(logo, church.name, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+        }
+    }
     else Icon(Icons.Filled.Groups, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(size))
 }

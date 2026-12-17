@@ -45,6 +45,9 @@ interface PlatformServices {
     fun encodePng(image: ImageBitmap): ByteArray
     fun squareJpeg(bytes: ByteArray, size: Int): ByteArray?
 
+    /** Shrinks a picture to fit inside [maxSide]×[maxSide], keeping its shape (no cropping), as JPEG. */
+    fun fitJpeg(bytes: ByteArray, maxSide: Int, quality: Int = 90): ByteArray? = squareJpeg(bytes, maxSide)
+
     /** Crops a photo to fill [width]×[height] (centre) and saves it as JPEG at [quality]. */
     fun coverJpeg(bytes: ByteArray, width: Int, height: Int, quality: Int = 82): ByteArray? = squareJpeg(bytes, width)
 

@@ -92,6 +92,16 @@ class AndroidPlatform(private val app: Context) : PlatformServices {
     override fun shareText(text: String) =
         start(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
 
+    override fun fitJpeg(bytes: ByteArray, maxSide: Int, quality: Int): ByteArray? = runCatching {
+        val src = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        val scale = minOf(1f, maxSide.toFloat() / max(src.width, src.height))
+        val out = if (scale < 1f) Bitmap.createScaledBitmap(src, (src.width * scale).toInt().coerceAtLeast(1), (src.height * scale).toInt().coerceAtLeast(1), true) else src
+        // Logos with see-through parts: put them on white so JPEG doesn't turn them black.
+        val flat = Bitmap.createBitmap(out.width, out.height, Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(flat).apply { drawColor(android.graphics.Color.WHITE); drawBitmap(out, 0f, 0f, null) }
+        ByteArrayOutputStream().use { flat.compress(Bitmap.CompressFormat.JPEG, quality, it); it.toByteArray() }
+    }.getOrNull()
+
     override fun coverJpeg(bytes: ByteArray, width: Int, height: Int, quality: Int): ByteArray? = runCatching {
         val bmp = if (Build.VERSION.SDK_INT >= 28) {
             ImageDecoder.decodeBitmap(ImageDecoder.createSource(java.nio.ByteBuffer.wrap(bytes))) { decoder, info, _ ->
