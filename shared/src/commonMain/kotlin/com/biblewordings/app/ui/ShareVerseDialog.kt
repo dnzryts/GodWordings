@@ -64,7 +64,8 @@ fun ShareVerseDialog(text: String, ref: String, tamil: Boolean, scene: Scene, ch
     val fonts = rememberCardFonts()
 
     // "" = the app's own picture; otherwise a background id of the church.
-    var bg by remember(church?.id) { mutableStateOf(backgrounds.firstOrNull().orEmpty()) }
+    // Starts on the first picture: the same one as the verse card on the Today page.
+    var bg by remember(church?.id) { mutableStateOf("") }
     var brand by remember(church?.id) { mutableStateOf(hasBrand) }
     var story by remember { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
@@ -105,7 +106,7 @@ fun ShareVerseDialog(text: String, ref: String, tamil: Boolean, scene: Scene, ch
                     Text(tr("Background", "பின்னணி"), style = MaterialTheme.typography.labelLarge)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Thumb(selected = bg.isBlank(), onClick = { bg = "" }) {
-                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF3B2A6E), Color(0xFFE86F5A), Color(0xFFFFC46B)))))
+                            SceneBackground(scene, Modifier.fillMaxSize())
                         }
                         for (id in backgrounds) {
                             val img = rememberChurchImage(church.id, id)

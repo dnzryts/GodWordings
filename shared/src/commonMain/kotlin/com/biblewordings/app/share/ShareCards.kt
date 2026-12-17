@@ -30,6 +30,7 @@ import com.biblewordings.app.platform.AppFiles
 import com.biblewordings.app.platform.Platform
 import com.biblewordings.app.platform.Time
 import com.biblewordings.app.ui.ImageCache
+import com.biblewordings.app.ui.drawScenePicture
 import kotlin.math.max
 import kotlin.math.sin
 
@@ -152,23 +153,8 @@ object ShareCards {
         // 1. Background.
         CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, canvas, size) {
             if (background != null) cover(background, h)
-            else {
-                drawRect(Brush.verticalGradient(sky(scene)))
-                val c = Offset(W * 0.5f, h * 0.78f)
-                drawCircle(Brush.radialGradient(listOf(Color(0x96FFF0C8), Color.Transparent), c, W * 0.55f), W * 0.55f, c)
-                fun hill(base: Float, amp: Float, freq: Float, phase: Float, color: Color) {
-                    val p = Path().apply {
-                        moveTo(0f, h); lineTo(0f, base)
-                        var x = 0f
-                        while (x <= W) { lineTo(x, base - amp * sin(x / W * freq * kotlin.math.PI.toFloat() + phase)); x += 12f }
-                        lineTo(W, h); close()
-                    }
-                    drawPath(p, color)
-                }
-                hill(h * 0.86f, h * 0.03f, 2f, 0.4f, Color.Black.copy(alpha = 0.47f))
-                hill(h * 0.92f, h * 0.025f, 3f, 1.6f, Color.Black.copy(alpha = 0.63f))
-                drawRect(Color.Black.copy(alpha = 0.27f))
-            }
+            // The same picture as the verse card on the Today page.
+            else drawScenePicture(scene)
         }
 
         // 2. Layout: pastor photo in a bottom corner, logo at the top or bottom, the verse in between.

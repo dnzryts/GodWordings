@@ -51,6 +51,12 @@ fun SceneBackground(scene: Scene, modifier: Modifier = Modifier, dim: Boolean = 
     }
 }
 
+/** The same picture, for drawing into shared verse cards. */
+internal fun DrawScope.drawScenePicture(scene: Scene) {
+    drawScene(scene, 0f)
+    drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.10f), Color.Black.copy(alpha = 0.45f))))
+}
+
 private fun DrawScope.drawScene(scene: Scene, t: Float) = when (scene) {
     Scene.SUNRISE -> sunrise(t)
     Scene.MOUNTAINS -> mountains(t)
