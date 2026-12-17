@@ -58,7 +58,14 @@ object Notifications {
         Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-    fun show(context: Context, id: Int, channel: String, title: String, text: String, openTab: Int) {
+    const val EXTRA_SHARE_TEXT = "share_text"
+    const val EXTRA_SHARE_REF = "share_ref"
+    const val EXTRA_SHARE_CHURCH = "share_church"
+    const val EXTRA_SHARE_TAMIL = "share_tamil"
+
+    /** [share]: a verse (text, ref, church id, tamil) to offer a "Share" button for — opens the share dialog. */
+    fun show(context: Context, id: Int, channel: String, title: String, text: String, openTab: Int,
+             share: com.biblewordings.app.ui.PendingShare.Verse? = null, shareLabel: String = "Share") {
         if (!canPost(context)) return
         val intent = Intent(context, MainActivity::class.java)
             .putExtra(EXTRA_OPEN_TAB, openTab)
@@ -66,14 +73,23 @@ object Notifications {
         val pi = PendingIntent.getActivity(
             context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val n = NotificationCompat.Builder(context, channel)
+        val b = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(pi)
             .setAutoCancel(true)
-            .build()
+        if (share != null) {
+            val si = Intent(context, MainActivity::class.java)
+                .putExtra(EXTRA_OPEN_TAB, openTab)
+                .putExtra(EXTRA_SHARE_TEXT, share.text).putExtra(EXTRA_SHARE_REF, share.ref)
+                .putExtra(EXTRA_SHARE_CHURCH, share.churchId).putExtra(EXTRA_SHARE_TAMIL, share.tamil)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            val spi = PendingIntent.getActivity(context, id + 50_000, si, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            b.addAction(0, shareLabel, spi)
+        }
+        val n = b.build()
         try {
             NotificationManagerCompat.from(context).notify(id, n)
         } catch (_: SecurityException) { }

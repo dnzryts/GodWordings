@@ -79,6 +79,7 @@ class MainActivity : FragmentActivity() {
         platform.activityRef = WeakReference(this)
         if (savedInstanceState?.getBoolean(KEY_UNLOCKED) == true) AppLock.unlocked = true
         AppNav.openTab = intent.getIntExtra(Notifications.EXTRA_OPEN_TAB, 0)
+        takeShare(intent)
         if (Build.VERSION.SDK_INT >= 33 && !Notifications.canPost(this)) {
             askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
@@ -96,7 +97,19 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         AppNav.openTab = intent.getIntExtra(Notifications.EXTRA_OPEN_TAB, AppNav.openTab)
+        takeShare(intent)
     }
 
     companion object { private const val KEY_UNLOCKED = "unlocked" }
+
+    /** "Share" on the church's verse-of-the-day notification: open the share dialog with that verse. */
+    private fun takeShare(intent: Intent) {
+        val text = intent.getStringExtra(Notifications.EXTRA_SHARE_TEXT) ?: return
+        com.biblewordings.app.ui.PendingShare.verse.value = com.biblewordings.app.ui.PendingShare.Verse(
+            text, intent.getStringExtra(Notifications.EXTRA_SHARE_REF).orEmpty(),
+            intent.getBooleanExtra(Notifications.EXTRA_SHARE_TAMIL, false),
+            intent.getStringExtra(Notifications.EXTRA_SHARE_CHURCH).orEmpty(),
+        )
+        intent.removeExtra(Notifications.EXTRA_SHARE_TEXT)
+    }
 }

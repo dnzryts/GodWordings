@@ -60,6 +60,11 @@ fun BibleWordingsApp(platform: PlatformServices) {
                     } else {
                         AppRoot(initialTab = AppNav.openTab)
                         CallHost(settings)
+                        // "Share / Post" from the church's verse-of-the-day notification.
+                        val pending by PendingShare.verse.collectAsState()
+                        pending?.let { v ->
+                            ShareVerseDialog(v.text, v.ref, v.tamil, com.biblewordings.app.data.Scene.SUNRISE, v.churchId) { PendingShare.verse.value = null }
+                        }
                     }
                 }
                 if (intro) IntroAnimation(onDone = { intro = false })

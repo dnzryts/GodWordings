@@ -92,6 +92,32 @@ class AndroidPlatform(private val app: Context) : PlatformServices {
     override fun shareText(text: String) =
         start(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
 
+    override fun coverJpeg(bytes: ByteArray, width: Int, height: Int, quality: Int): ByteArray? = runCatching {
+        val bmp = if (Build.VERSION.SDK_INT >= 28) {
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(java.nio.ByteBuffer.wrap(bytes))) { decoder, info, _ ->
+                val longest = max(info.size.width, info.size.height)
+                if (longest > width * 3) decoder.setTargetSampleSize(longest / (width * 2))
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            }
+        } else BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        // Crop the centre to the target shape, then scale.
+        val target = width.toFloat() / height
+        val (cw, ch) = if (bmp.width.toFloat() / bmp.height > target) ((bmp.height * target).toInt() to bmp.height) else (bmp.width to (bmp.width / target).toInt())
+        val crop = Bitmap.createBitmap(bmp, (bmp.width - cw) / 2, (bmp.height - ch) / 2, cw, ch)
+        val scaled = Bitmap.createScaledBitmap(crop, width, height, true)
+        ByteArrayOutputStream().use { scaled.compress(Bitmap.CompressFormat.JPEG, quality, it); it.toByteArray() }
+    }.getOrNull()
+
+    override fun shareFileTo(path: String, mime: String, text: String?, app: com.biblewordings.app.platform.ShareTarget) {
+        val uri = FileProvider.getUriForFile(this.app, this.app.packageName + ".files", File(path))
+        val send = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            .setPackage(app.androidPackage)
+        if (text != null) send.putExtra(Intent.EXTRA_TEXT, text)
+        // Not installed: use the normal share menu instead.
+        if (send.resolveActivity(this.app.packageManager) != null) start(send) else shareFile(path, mime, text)
+    }
+
     override fun shareFile(path: String, mime: String, text: String?) {
         val uri = FileProvider.getUriForFile(app, app.packageName + ".files", File(path))
         val send = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri)

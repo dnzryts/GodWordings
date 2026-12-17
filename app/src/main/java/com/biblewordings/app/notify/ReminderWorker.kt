@@ -91,9 +91,14 @@ object Reminders {
             ReminderWorker.KIND_CHURCH_VERSE -> {
                 // The pastor's verse of the day, sent to every member of the church.
                 val church = extras["church"].orEmpty()
+                val ref = extras["ref"].orEmpty()
+                val text = extras["text"].orEmpty()
+                val tamil = text.any { it in '\u0B80'..'\u0BFF' }
                 Notifications.show(ctx, 1100 + (extras["key"].orEmpty().hashCode() and 0xff), Notifications.CH_VERSE,
-                    "📖 " + listOf(church, extras["ref"].orEmpty()).filter { it.isNotBlank() }.joinToString(" • "),
-                    extras["text"].orEmpty(), Tabs.TODAY)
+                    "📖 " + listOf(church, ref).filter { it.isNotBlank() }.joinToString(" • "),
+                    text, Tabs.TODAY,
+                    share = com.biblewordings.app.ui.PendingShare.Verse(text, ref, tamil, extras["cid"].orEmpty()),
+                    shareLabel = if (s.lang == com.biblewordings.app.data.Lang.TA) "பகிர் / Post" else "Share / Post")
             }
         }
     }

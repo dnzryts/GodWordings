@@ -49,6 +49,12 @@ data class ChurchInfo(
     /** Verse of the day from the pastor: the time members get it ("06:30") and the verse for each date. */
     val verseTime: String = "",
     val verses: List<DayVerse> = emptyList(),
+    /** Church logo version (0 = none) and the pastor's background pictures for verse cards (media ids). */
+    val logoAt: Long = 0,
+    val backgrounds: List<String> = emptyList(),
+    /** Church reading plan (ReadingPlans id) and its first day ("2026-12-20"). */
+    val planId: String = "",
+    val planStart: String = "",
 ) {
     val hasContact: Boolean get() = listOf(address, mapUrl, phone, email, website, about).any { it.isNotBlank() }
 }
@@ -97,6 +103,9 @@ data class PrayerRequest(
     val pastorOnly: Boolean, val status: RequestStatus,
     val createdAt: Instant?, val lastReplyAt: Instant?, val lastReplyFrom: String,
     val encrypted: Boolean = false, val unreadable: Boolean = false,
+    /** On the church's prayer wall: every member can see it and pray. */
+    val public: Boolean = false,
+    val prayedCount: Int = 0,
 )
 
 /** A member's private conversation with the pastoral team; the id is the member's uid. */
@@ -222,6 +231,8 @@ class Community(val auth: FireAuth, private val db: FireStore, private val keys:
             "channels" to AppJson.encodeToString(ListSerializer(SharedChannel.serializer()), info.channels),
             "verseTime" to info.verseTime.trim(),
             "verses" to AppJson.encodeToString(ListSerializer(DayVerse.serializer()), info.verses.sortedBy { it.date }.takeLast(60)),
+            "logoAt" to info.logoAt, "backgrounds" to info.backgrounds.take(12),
+            "planId" to info.planId, "planStart" to info.planStart,
             "settingsAt" to Clock.System.now(),
         )))
     }
@@ -412,11 +423,12 @@ class Community(val auth: FireAuth, private val db: FireStore, private val keys:
 
     // ---------------------------------------------------------------- prayer requests to the pastor
 
-    suspend fun postRequest(churchId: String, text: String, pastorOnly: Boolean): PrayerRequest {
-        val enc = seal(churchId, requestReaders(churchId, uid, pastorOnly), text.trim())
+    /** [public]: on the church's prayer wall for everyone to pray (never encrypted, never pastor-only). */
+    suspend fun postRequest(churchId: String, text: String, pastorOnly: Boolean, public: Boolean = false): PrayerRequest {
+        val enc = if (public) null else seal(churchId, requestReaders(churchId, uid, pastorOnly), text.trim())
         val fields = mutableMapOf<String, Any?>(
-            "uid" to uid, "name" to myName, "text" to if (enc != null) "" else text.trim(), "pastorOnly" to pastorOnly,
-            "status" to RequestStatus.OPEN.code, "createdAt" to now(),
+            "uid" to uid, "name" to myName, "text" to if (enc != null) "" else text.trim(), "pastorOnly" to (pastorOnly && !public),
+            "status" to RequestStatus.OPEN.code, "createdAt" to now(), "public" to public, "prayedCount" to 0,
         )
         if (enc != null) fields["enc"] = enc
         return request(posted("request", db.create("churches/$churchId/requests", fields)))
@@ -650,6 +662,7 @@ class Community(val auth: FireAuth, private val db: FireStore, private val keys:
             runCatching { AppJson.decodeFromString(ListSerializer(SharedChannel.serializer()), d.str("channels").ifBlank { "[]" }) }.getOrDefault(emptyList()),
             d.str("verseTime"),
             runCatching { AppJson.decodeFromString(ListSerializer(DayVerse.serializer()), d.str("verses").ifBlank { "[]" }) }.getOrDefault(emptyList()),
+            d.long("logoAt"), d.strings("backgrounds"), d.str("planId"), d.str("planStart"),
         ))
     private fun activation(d: Doc) = ActivationRequest(
         d.id, d.str("churchName"), d.str("city"), d.str("uid"), d.str("name"), d.str("email"), d.str("contact"), d.str("note"), d.time("requestedAt"),
@@ -666,12 +679,102 @@ class Community(val auth: FireAuth, private val db: FireStore, private val keys:
             encrypted = enc != null, unreadable = enc != null && opened == null)
     }
     @Suppress("UNCHECKED_CAST")
+    // ------------------------------------------------------------------ church pictures (logo, verse-card backgrounds)
+
+    /** Saves a picture (base64 JPEG, under ~700 KB) for the church. Pastor only. */
+    suspend fun saveMedia(churchId: String, id: String, kind: String, base64: String) {
+        db.merge("churches/$churchId/media/$id", mapOf("kind" to kind, "data" to base64, "uid" to uid, "at" to now()))
+    }
+
+    suspend fun media(churchId: String, id: String): String? = db.get("churches/$churchId/media/$id")?.str("data")?.ifBlank { null }
+
+    suspend fun deleteMedia(churchId: String, id: String) { runCatching { db.delete("churches/$churchId/media/$id") } }
+
+    // ------------------------------------------------------------------ prayer chain
+
+    /** Prayer requests every member can see and pray for. */
+    suspend fun prayerWall(churchId: String): List<PrayerRequest> =
+        db.query("churches/$churchId", "requests", listOf(Where.Eq("public", true))).map(::request).sortedByDescending { it.createdAt }
+
+    /** "I prayed": once per person per request; updates the request's count. */
+    suspend fun prayFor(churchId: String, requestId: String) {
+        val base = "churches/$churchId/requests/$requestId"
+        if (db.get("$base/prayed/$uid") == null) {
+            posted("prayed", db.create("$base/prayed", mapOf("uid" to uid, "name" to myName, "at" to now()), id = uid))
+        }
+        val n = db.query(base, "prayed").size
+        db.merge(base, mapOf("prayedCount" to n))
+    }
+
+    /** Names of people who prayed for a request, newest first. */
+    suspend fun prayedBy(churchId: String, requestId: String): List<String> =
+        db.query("churches/$churchId/requests/$requestId", "prayed").sortedByDescending { it.time("at") }.map { it.str("name") }
+
+    // ------------------------------------------------------------------ verse reflections
+
+    suspend fun reflections(churchId: String, date: String): List<Reflection> =
+        db.query("churches/$churchId/days/$date", "reflections").map {
+            Reflection(it.str("uid"), it.str("name"), it.str("text"), it.bool("amen"), it.time("at"))
+        }.sortedByDescending { it.at }
+
+    /** Says Amen and/or adds a short reflection on the day's verse (one per person per day; can be edited). */
+    suspend fun reflect(churchId: String, date: String, text: String?, amen: Boolean) {
+        val fields = mutableMapOf<String, Any?>("uid" to uid, "name" to myName, "amen" to amen, "at" to now())
+        if (text != null) fields["text"] = text.trim().take(500)
+        db.merge("churches/$churchId/days/$date/reflections/$uid", fields)
+    }
+
+    // ------------------------------------------------------------------ testimony wall
+
+    private fun testimony(d: Doc) = Testimony(d.id, d.str("uid"), d.str("name"), d.str("text"), d.bool("approved"),
+        d.time("createdAt"), d.time("approvedAt"), d.long("praises").toInt())
+
+    suspend fun testimonies(churchId: String): List<Testimony> =
+        db.query("churches/$churchId", "testimonies", listOf(Where.Eq("approved", true))).map(::testimony).sortedByDescending { it.approvedAt }
+
+    /** Waiting for approval: all of them for leaders, your own for others. */
+    suspend fun pendingTestimonies(churchId: String, leader: Boolean): List<Testimony> =
+        (if (leader) db.query("churches/$churchId", "testimonies", listOf(Where.Eq("approved", false)))
+        else db.query("churches/$churchId", "testimonies", listOf(Where.Eq("uid", uid))).filter { !it.bool("approved") })
+            .map(::testimony).sortedByDescending { it.createdAt }
+
+    suspend fun shareTestimony(churchId: String, text: String): Testimony = testimony(posted("testimonyNew", db.create("churches/$churchId/testimonies", mapOf(
+        "uid" to uid, "name" to myName, "text" to text.trim(), "approved" to false, "praises" to 0, "createdAt" to now(),
+    ))))
+
+    suspend fun approveTestimony(churchId: String, id: String) {
+        posted("testimony", db.merge("churches/$churchId/testimonies/$id", mapOf("approved" to true, "approvedBy" to uid, "approvedAt" to now())))
+    }
+
+    suspend fun deleteTestimony(churchId: String, id: String) = db.delete("churches/$churchId/testimonies/$id")
+
+    /** "Praise God 🙌" on a testimony (once per person). */
+    suspend fun praise(churchId: String, id: String) {
+        val base = "churches/$churchId/testimonies/$id"
+        if (db.get("$base/praise/$uid") == null) db.create("$base/praise", mapOf("uid" to uid, "at" to now()), id = uid)
+        db.merge(base, mapOf("praises" to db.query(base, "praise").size))
+    }
+
+    // ------------------------------------------------------------------ church reading plan
+
+    suspend fun planProgress(churchId: String): List<PlanProgress> = db.query("churches/$churchId", "plan").map {
+        PlanProgress(it.str("uid"), it.str("name"), it.str("planId"), it.str("start"),
+            ((it.fields["done"] as? List<*>)?.mapNotNull { x -> (x as? Long)?.toInt() } ?: emptyList()).toSet(), it.time("at"))
+    }
+
+    /** Marks a plan day read (or not). Progress is kept per plan and start date. */
+    suspend fun markPlanDay(churchId: String, planId: String, start: String, day: Int, read: Boolean, current: Set<Int>) {
+        val done = (if (read) current + day else current - day).sorted()
+        db.merge("churches/$churchId/plan/$uid", mapOf("uid" to uid, "name" to myName, "planId" to planId, "start" to start, "done" to done, "at" to now()))
+    }
+
     private fun request(d: Doc): PrayerRequest {
         val enc = d.fields["enc"] as? Map<String, Any?>
         val opened = enc?.let(::open)
         return PrayerRequest(d.id, d.str("uid"), d.str("name"), if (enc == null) d.str("text") else opened ?: "", d.bool("pastorOnly"),
             RequestStatus.of(d.str("status")), d.time("createdAt"), d.time("lastReplyAt"), d.str("lastReplyFrom"),
-            encrypted = enc != null, unreadable = enc != null && opened == null)
+            encrypted = enc != null, unreadable = enc != null && opened == null,
+            public = d.bool("public"), prayedCount = d.long("prayedCount").toInt())
     }
     private fun meeting(d: Doc) = Meeting(
         d.id, d.str("title"), d.str("description"), d.time("startsAt"), d.long("durationMin").toInt().takeIf { it > 0 } ?: 60,

@@ -44,6 +44,12 @@ interface PlatformServices {
     // Images and documents
     fun encodePng(image: ImageBitmap): ByteArray
     fun squareJpeg(bytes: ByteArray, size: Int): ByteArray?
+
+    /** Crops a photo to fill [width]×[height] (centre) and saves it as JPEG at [quality]. */
+    fun coverJpeg(bytes: ByteArray, width: Int, height: Int, quality: Int = 82): ByteArray? = squareJpeg(bytes, width)
+
+    /** Shares a file straight to an app (Instagram, WhatsApp); falls back to the normal share menu. */
+    fun shareFileTo(path: String, mime: String, text: String?, app: ShareTarget) = shareFile(path, mime, text)
     fun decodeImage(bytes: ByteArray): ImageBitmap?
     fun writeNotesPdf(path: String, title: String, entries: List<PdfEntry>): Boolean
 
@@ -83,3 +89,6 @@ val LocalPlatform = staticCompositionLocalOf<PlatformServices> { error("Platform
 object Platform {
     lateinit var services: PlatformServices
 }
+
+/** Apps a verse card can be posted to directly. */
+enum class ShareTarget(val androidPackage: String) { INSTAGRAM("com.instagram.android"), WHATSAPP("com.whatsapp"), WHATSAPP_BUSINESS("com.whatsapp.w4b") }

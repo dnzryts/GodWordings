@@ -113,20 +113,65 @@ service cloud.firestore {
       }
 
       // Prayer requests to the pastor. "pastorOnly" ones are seen by the pastor alone.
+      // "public" ones are on the church's prayer wall: every member can see them and say "I prayed".
       match /requests/{rid} {
         function req() { return get(/databases/$(db)/documents/churches/$(cid)/requests/$(rid)).data; }
         function canSee(r) {
-          return isPastor(cid) || (isLeader(cid) && r.pastorOnly == false) || (isMember(cid) && r.uid == me());
+          return isPastor(cid) || (isLeader(cid) && r.pastorOnly == false) || (isMember(cid) && r.uid == me()) ||
+            (isMember(cid) && r.public == true);
         }
         allow read: if canSee(resource.data);
-        allow create: if isMember(cid) && request.resource.data.uid == me() && shortText('text', 5000) && premium(cid);
-        allow update: if canSee(resource.data) && unchanged('uid') && unchanged('pastorOnly');
+        allow create: if isMember(cid) && request.resource.data.uid == me() && shortText('text', 5000) && premium(cid) &&
+          (request.resource.data.get('public', false) == false || request.resource.data.pastorOnly == false);
+        // The person who asked and leaders may update it; others only the "prayed" count.
+        allow update: if canSee(resource.data) && unchanged('uid') && unchanged('pastorOnly') && unchangedOpt('public') &&
+          (isLeader(cid) || resource.data.uid == me() || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['prayedCount']));
         allow delete: if isPastor(cid) || resource.data.uid == me();
 
         match /replies/{x} {
           allow read: if canSee(req());
           allow create: if request.resource.data.uid == me() && shortText('text', 4000) && canSee(req()) && premium(cid);
         }
+        // Prayer chain: one "I prayed" per person.
+        match /prayed/{x} {
+          allow read: if canSee(req());
+          allow create: if x == me() && request.resource.data.uid == me() && canSee(req());
+        }
+      }
+
+      // Church logo and the pastor's background pictures for verse cards (compressed JPEG as text).
+      match /media/{mid} {
+        allow read: if isMember(cid);
+        allow create, update: if isPastor(cid) && request.resource.data.data is string && request.resource.data.data.size() < 950000;
+        allow delete: if isPastor(cid);
+      }
+
+      // Reflections and "Amen" on the pastor's verse of the day; one per person per day.
+      match /days/{date}/reflections/{uid} {
+        allow read: if isMember(cid);
+        allow create, update: if isMember(cid) && uid == me() && request.resource.data.uid == me() &&
+          request.resource.data.get('text', '').size() <= 500;
+        allow delete: if uid == me() || isLeader(cid);
+      }
+
+      // Testimonies: visible to everyone once a pastor or leader approves them.
+      match /testimonies/{tid} {
+        allow read: if isLeader(cid) || (isMember(cid) && (resource.data.approved == true || resource.data.uid == me()));
+        allow create: if isMember(cid) && request.resource.data.uid == me() && request.resource.data.approved == false &&
+          request.resource.data.praises == 0 && shortText('text', 3000);
+        allow update: if isLeader(cid) ||
+          (isMember(cid) && resource.data.approved == true && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['praises']));
+        allow delete: if isLeader(cid) || resource.data.uid == me();
+        match /praise/{x} {
+          allow read: if isMember(cid);
+          allow create: if isMember(cid) && x == me() && request.resource.data.uid == me();
+        }
+      }
+
+      // Church reading plan: each member's own progress, visible to the church.
+      match /plan/{uid} {
+        allow read: if isMember(cid);
+        allow write: if isMember(cid) && uid == me() && request.resource.data.uid == me();
       }
 
       // Scheduled prayer meetings, for the whole church (groupId '') or one group.

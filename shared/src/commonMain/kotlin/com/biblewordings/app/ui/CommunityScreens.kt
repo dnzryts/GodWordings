@@ -483,7 +483,7 @@ private fun ChurchHeader(c: Community, mc: MyChurch, all: List<MyChurch>, s: Set
     ) {
         Box(Modifier.weight(1f)) {
             Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable { menu = true }.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Groups, null, tint = MaterialTheme.colorScheme.primary)
+                ChurchLogo(mc.church, 30.dp)
                 Spacer(Modifier.size(8.dp))
                 Column(Modifier.weight(1f, fill = false)) {
                     Text(mc.church.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -43,9 +43,9 @@ object ShareCards {
         Scene.MEADOW -> listOf(Color(0xFF3E8FB0), Color(0xFF7EC8E3), Color(0xFF8BC34A))
     }
 
-    private fun draw(block: DrawScope.() -> Unit): ImageBitmap {
-        val img = ImageBitmap(W.toInt(), H.toInt())
-        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(img), Size(W, H), block)
+    private fun draw(height: Float = H, block: DrawScope.() -> Unit): ImageBitmap {
+        val img = ImageBitmap(W.toInt(), height.toInt())
+        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(img), Size(W, height), block)
         return img
     }
 
@@ -67,9 +67,17 @@ object ShareCards {
 
     private fun DrawScope.centered(r: TextLayoutResult, top: Float) = drawText(r, topLeft = Offset((W - r.size.width) / 2f, top))
 
-    private fun DrawScope.footer(tm: TextMeasurer) {
+    private fun DrawScope.footer(tm: TextMeasurer, height: Float = H) {
         val r = tm.m("📖 Bible Wordings", TextStyle(color = Color.White.copy(alpha = 0.75f), fontSize = 28.sp))
-        centered(r, H - 80f)
+        centered(r, height - 80f)
+    }
+
+    /** Draws [photo] to fill the whole picture (centre crop). */
+    private fun DrawScope.cover(photo: ImageBitmap, height: Float) {
+        val scale = max(W / photo.width, height / photo.height)
+        val sw = (W / scale).toInt(); val sh = (height / scale).toInt()
+        drawImage(photo, srcOffset = androidx.compose.ui.unit.IntOffset((photo.width - sw) / 2, (photo.height - sh) / 2),
+            srcSize = IntSize(sw, sh), dstSize = IntSize(W.toInt(), height.toInt()))
     }
 
     private fun save(img: ImageBitmap, prefix: String): String {
@@ -78,33 +86,75 @@ object ShareCards {
         return path
     }
 
-    fun verseCard(tm: TextMeasurer, text: String, ref: String, scene: Scene, tamil: Boolean): String {
-        val img = draw {
-            drawRect(Brush.verticalGradient(sky(scene)))
-            val c = Offset(W * 0.5f, H * 0.78f)
-            drawCircle(Brush.radialGradient(listOf(Color(0x96FFF0C8), Color.Transparent), c, W * 0.55f), W * 0.55f, c)
-            fun hill(base: Float, amp: Float, freq: Float, phase: Float, color: Color) {
-                val p = Path().apply {
-                    moveTo(0f, H); lineTo(0f, base)
-                    var x = 0f
-                    while (x <= W) { lineTo(x, base - amp * sin(x / W * freq * kotlin.math.PI.toFloat() + phase)); x += 12f }
-                    lineTo(W, H); close()
+    /**
+     * A verse picture. With [background] (the pastor's photo) and [logo]/[church] it becomes the church's
+     * branded card. [story] makes it 1080×1920 for Instagram / WhatsApp status; otherwise 1080×1350 (feed post).
+     */
+    fun verseCard(
+        tm: TextMeasurer, text: String, ref: String, scene: Scene, tamil: Boolean,
+        background: ImageBitmap? = null, logo: ImageBitmap? = null, church: String = "", story: Boolean = false,
+    ): String {
+        val h = if (story) 1920f else H
+        val img = draw(h) {
+            if (background != null) {
+                cover(background, h)
+                // Darken for readable text: a little overall, more towards the middle and bottom.
+                drawRect(Color.Black.copy(alpha = 0.30f))
+                drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f), 0.25f to Color.Transparent,
+                    0.6f to Color.Black.copy(alpha = 0.25f), 1f to Color.Black.copy(alpha = 0.7f)))
+            } else {
+                drawRect(Brush.verticalGradient(sky(scene)))
+                val c = Offset(W * 0.5f, h * 0.78f)
+                drawCircle(Brush.radialGradient(listOf(Color(0x96FFF0C8), Color.Transparent), c, W * 0.55f), W * 0.55f, c)
+                fun hill(base: Float, amp: Float, freq: Float, phase: Float, color: Color) {
+                    val p = Path().apply {
+                        moveTo(0f, h); lineTo(0f, base)
+                        var x = 0f
+                        while (x <= W) { lineTo(x, base - amp * sin(x / W * freq * kotlin.math.PI.toFloat() + phase)); x += 12f }
+                        lineTo(W, h); close()
+                    }
+                    drawPath(p, color)
                 }
-                drawPath(p, color)
+                hill(h * 0.86f, h * 0.03f, 2f, 0.4f, Color.Black.copy(alpha = 0.47f))
+                hill(h * 0.92f, h * 0.025f, 3f, 1.6f, Color.Black.copy(alpha = 0.63f))
+                drawRect(Color.Black.copy(alpha = 0.27f))
             }
-            hill(H * 0.86f, H * 0.03f, 2f, 0.4f, Color.Black.copy(alpha = 0.47f))
-            hill(H * 0.92f, H * 0.025f, 3f, 1.6f, Color.Black.copy(alpha = 0.63f))
-            drawRect(Color.Black.copy(alpha = 0.27f))
+
+            // Church logo and name at the top.
+            var headerBottom = 110f
+            if (logo != null || church.isNotBlank()) {
+                var y = if (story) 150f else 70f
+                if (logo != null) {
+                    val size = 132f
+                    val left = (W - size) / 2f
+                    drawCircle(Color.White.copy(alpha = 0.9f), size / 2f + 5f, Offset(W / 2f, y + size / 2f))
+                    val clip = Path().apply { addOval(androidx.compose.ui.geometry.Rect(left, y, left + size, y + size)) }
+                    androidx.compose.ui.graphics.drawscope.clipPath(clip) {
+                        drawImage(logo, dstOffset = androidx.compose.ui.unit.IntOffset(left.toInt(), y.toInt()), dstSize = IntSize(size.toInt(), size.toInt()))
+                    }
+                    y += size + 16f
+                }
+                if (church.isNotBlank()) {
+                    val n = tm.m(church, TextStyle(color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center, letterSpacing = 1.sp), (W - 200).toInt())
+                    centered(n, y); y += n.size.height
+                }
+                headerBottom = y + 40f
+            }
+
             val body = TextStyle(color = Color.White, textAlign = TextAlign.Center,
                 fontFamily = if (tamil) FontFamily.Default else FontFamily.Serif)
             val refL = tm.m("— $ref", TextStyle(color = Color.White.copy(alpha = 0.9f), fontSize = 34.sp, fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center, letterSpacing = 0.5.sp), (W - 160).toInt())
-            // Verse text gets the room left between the top margin and the reference/footer.
-            val main = fit(tm, "“$text”", body, (W - 180).toInt(), (H - 300 - refL.size.height).toInt(), if (tamil) 50f else 58f, 24f)
-            val top = max(110f, (H - 120 - (main.size.height + 40 + refL.size.height)) / 2f)
+            // The verse gets the room between the header and the reference/footer.
+            val bottomReserve = 150f
+            val room = (h - headerBottom - bottomReserve - 40 - refL.size.height).toInt()
+            val main = fit(tm, "“$text”", body, (W - 180).toInt(), room, if (tamil) 50f else 58f, 24f)
+            val block = main.size.height + 40 + refL.size.height
+            val top = max(headerBottom, headerBottom + (h - headerBottom - bottomReserve - block) / 2f)
             centered(main, top)
             centered(refL, top + main.size.height + 40)
-            footer(tm)
+            footer(tm, h)
         }
         return save(img, "verse")
     }

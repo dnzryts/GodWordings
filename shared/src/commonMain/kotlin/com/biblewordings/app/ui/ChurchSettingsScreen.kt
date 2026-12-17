@@ -1,5 +1,14 @@
 package com.biblewordings.app.ui
 
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -56,6 +65,8 @@ internal fun ChurchSettingsOverlay(c: Community, mc: MyChurch, s: Settings, onCl
     var errorCause by remember { mutableStateOf<Throwable?>(null) }
     var dirty by remember { mutableStateOf(false) }
     var pickingVerse by remember { mutableStateOf<String?>(null) }
+    var uploading by remember { mutableStateOf(false) }
+    val platform = LocalPlatform.current
     fun change(i: ChurchInfo) { info = i; dirty = true }
 
     pickingVerse?.let { date ->
@@ -95,6 +106,68 @@ internal fun ChurchSettingsOverlay(c: Community, mc: MyChurch, s: Settings, onCl
                 }
             }
             item { ErrorText(errorCause?.let { friendly(it) }) }
+
+            // ---- logo and pictures for verse cards
+            item { SectionTitle(tr("Logo & pictures", "சின்னம் & படங்கள்")) }
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val logo = if (info.logoAt > 0) com.biblewordings.app.community.rememberChurchImage(ch.id, com.biblewordings.app.community.ChurchMedia.LOGO, info.logoAt) else null
+                    Box(Modifier.size(72.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
+                        contentAlignment = Alignment.Center) {
+                        if (logo != null) androidx.compose.foundation.Image(logo, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                        else Text(ch.name.take(1).uppercase(), style = MaterialTheme.typography.headlineMedium)
+                    }
+                    Spacer(Modifier.size(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        OutlinedButton(enabled = !uploading, onClick = {
+                            platform.pickImage { bytes ->
+                                if (bytes != null) { uploading = true; scope.launch {
+                                    runCatching { com.biblewordings.app.community.ChurchMedia.uploadLogo(c, ch.id, bytes) }
+                                        .onSuccess { v -> if (v != null) change(info.copy(logoAt = v)) }.onFailure { errorCause = it }
+                                    uploading = false
+                                } }
+                            }
+                        }) { Text(if (info.logoAt > 0) tr("Change logo", "சின்னத்தை மாற்று") else tr("Add logo", "சின்னம் சேர்")) }
+                        if (info.logoAt > 0) TextButton(onClick = { change(info.copy(logoAt = 0)); scope.launch { c.deleteMedia(ch.id, com.biblewordings.app.community.ChurchMedia.LOGO) } }) {
+                            Text(tr("Remove", "நீக்கு"))
+                        }
+                    }
+                }
+            }
+            item {
+                Text(tr("Background pictures for verse cards. When members share a verse, they can use these with the church logo and name.",
+                    "வசன அட்டைகளுக்கான பின்னணிப் படங்கள். உறுப்பினர்கள் வசனம் பகிரும்போது இவற்றையும் சபை சின்னம், பெயரையும் பயன்படுத்தலாம்."),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (id in info.backgrounds) {
+                        val img = com.biblewordings.app.community.rememberChurchImage(ch.id, id)
+                        Box(Modifier.size(72.dp, 90.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                            if (img != null) androidx.compose.foundation.Image(img, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                            IconButton(onClick = {
+                                change(info.copy(backgrounds = info.backgrounds - id)); scope.launch { c.deleteMedia(ch.id, id) }
+                            }, modifier = Modifier.align(Alignment.TopEnd).size(28.dp).padding(2.dp)
+                                .background(Color.Black.copy(alpha = 0.55f), androidx.compose.foundation.shape.CircleShape)) {
+                                Icon(Icons.Filled.Close, tr("Remove", "நீக்கு"), tint = Color.White, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+                    if (info.backgrounds.size < 10) Box(
+                        Modifier.size(72.dp, 90.dp).clip(RoundedCornerShape(10.dp))
+                            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp))
+                            .clickable(enabled = !uploading) {
+                                platform.pickImage { bytes ->
+                                    if (bytes != null) { uploading = true; scope.launch {
+                                        runCatching { com.biblewordings.app.community.ChurchMedia.uploadBackground(c, ch.id, bytes) }
+                                            .onSuccess { id -> if (id != null) change(info.copy(backgrounds = info.backgrounds + id)) }.onFailure { errorCause = it }
+                                        uploading = false
+                                    } }
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) { if (uploading) CircularProgressIndicator(Modifier.size(24.dp)) else Icon(Icons.Filled.Add, tr("Add picture", "படம் சேர்")) }
+                }
+            }
 
             // ---- details
             item { SectionTitle(tr("Church details", "திருச்சபை விவரங்கள்")) }
@@ -176,6 +249,31 @@ internal fun ChurchSettingsOverlay(c: Community, mc: MyChurch, s: Settings, onCl
                 OutlinedButton(onClick = { pickingVerse = nextFree.toString() }) {
                     Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp))
                     Text(tr("Add verse for ", "இந்த நாளுக்கு வசனம் சேர்: ") + dayLabel(nextFree.toString(), today))
+                }
+            }
+
+            // ---- church reading plan
+            item {
+                Spacer(Modifier.height(8.dp))
+                SectionTitle(tr("Church reading plan", "சபை வாசிப்புத் திட்டம்"))
+                Text(tr("Read the Bible together: members see the day's chapters in the Together tab and tick them off.",
+                    "சேர்ந்து வேதம் வாசியுங்கள்: உறுப்பினர்கள் ‘ஒன்றாக’ பகுதியில் அன்றைய அதிகாரங்களைப் பார்த்து குறிக்கலாம்."),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            item {
+                val today = kotlinx.datetime.Clock.System.todayIn(kotlinx.datetime.TimeZone.currentSystemDefault())
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FilterChip(info.planId.isBlank(), { change(info.copy(planId = "", planStart = "")) }, label = { Text(tr("No plan", "திட்டம் இல்லை")) })
+                    for (p in com.biblewordings.app.community.ReadingPlans.all) {
+                        FilterChip(info.planId == p.id, {
+                            change(info.copy(planId = p.id, planStart = if (info.planId == p.id && info.planStart.isNotBlank()) info.planStart else today.toString()))
+                        }, label = { Text(if (s.lang == com.biblewordings.app.data.Lang.TA) p.ta else p.en) })
+                    }
+                }
+                if (info.planId.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Starts ", "தொடக்கம்: ") + dayLabel(info.planStart, today), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = { change(info.copy(planStart = today.toString())) }) { Text(tr("Restart today", "இன்று மீண்டும் தொடங்கு")) }
                 }
             }
 
@@ -278,4 +376,13 @@ private fun dayLabel(date: String, today: kotlinx.datetime.LocalDate): String {
         else -> d.dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() } + " " + d.dayOfMonth + " " +
             d.month.name.take(3).lowercase().replaceFirstChar { it.uppercase() }
     }
+}
+
+/** The church's logo in a circle, or a people icon when it has none. */
+@Composable
+internal fun ChurchLogo(church: com.biblewordings.app.community.Church, size: androidx.compose.ui.unit.Dp) {
+    val logo = if (church.info.logoAt > 0) com.biblewordings.app.community.rememberChurchImage(church.id, com.biblewordings.app.community.ChurchMedia.LOGO, church.info.logoAt) else null
+    if (logo != null) androidx.compose.foundation.Image(logo, church.name,
+        Modifier.size(size).clip(androidx.compose.foundation.shape.CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+    else Icon(Icons.Filled.Groups, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(size))
 }

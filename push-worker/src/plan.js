@@ -13,6 +13,9 @@ const PATTERNS = {
   call:         /^churches\/([^/]+)\/calls\/([^/]+)$/,
   meeting:      /^churches\/([^/]+)\/meetings\/([^/]+)$/,
   settings:     /^churches\/([^/]+)$/,
+  prayed:       /^churches\/([^/]+)\/requests\/([^/]+)\/prayed\/([^/]+)$/,
+  testimonyNew: /^churches\/([^/]+)\/testimonies\/([^/]+)$/,
+  testimony:    /^churches\/([^/]+)\/testimonies\/([^/]+)$/,
 };
 
 export const churchTopic = (cid) => `c_${cid}`;
@@ -39,9 +42,11 @@ export async function plan({ kind, path, uid, firestore, now }) {
   const doc = await firestore.get(path);
   if (!doc) return null;
 
-  const author = kind === "call" ? doc.startedBy : kind === "meeting" ? doc.createdBy : kind === "settings" ? doc.ownerUid : doc.uid;
+  const author = kind === "call" ? doc.startedBy : kind === "meeting" ? doc.createdBy : kind === "settings" ? doc.ownerUid
+    : kind === "testimony" ? doc.approvedBy : doc.uid;
   if (author !== uid) throw fail(403, "only the author can notify");
-  const at = kind === "call" ? doc.startedAt : kind === "settings" ? doc.settingsAt : doc.createdAt;
+  const at = kind === "call" ? doc.startedAt : kind === "settings" ? doc.settingsAt : kind === "prayed" ? doc.at
+    : kind === "testimony" ? doc.approvedAt : doc.createdAt;
   if (typeof at !== "number" || Math.abs(now - at) > FRESH_MS) return null;
 
   const church = (await firestore.get(`churches/${cid}`)) || {};
@@ -78,8 +83,35 @@ export async function plan({ kind, path, uid, firestore, now }) {
     }
 
     case "request":
-      Object.assign(data, { kind: "REQUEST", title: short(doc.name), text: shown(doc) });
-      tokens = await tokensOf(await byRole(doc.pastorOnly ? ["pastor"] : ["pastor", "leader"]));
+      if (doc.public) {
+        // On the prayer wall: the whole church is asked to pray.
+        Object.assign(data, { kind: "PRAYER", title: short(doc.name), text: short(doc.text) });
+        topics = [churchTopic(cid)];
+      } else {
+        Object.assign(data, { kind: "REQUEST", title: short(doc.name), text: shown(doc) });
+        tokens = await tokensOf(await byRole(doc.pastorOnly ? ["pastor"] : ["pastor", "leader"]));
+      }
+      break;
+
+    case "prayed": {
+      // "Ben prayed for you" to the person who asked.
+      const req = (await firestore.get(`churches/${cid}/requests/${m[2]}`)) || {};
+      if (m[3] !== uid) throw fail(403, "only the author can notify");
+      Object.assign(data, { kind: "PRAYED", title: short(doc.name), text: short(req.text) });
+      tokens = await tokensOf([req.uid]);
+      break;
+    }
+
+    case "testimonyNew":
+      // Waiting for approval: tell the pastor and leaders.
+      Object.assign(data, { kind: "TESTIMONY_NEW", title: short(doc.name), text: short(doc.text) });
+      tokens = await tokensOf(await byRole(["pastor", "leader"]));
+      break;
+
+    case "testimony":
+      if (!doc.approved) return null;
+      Object.assign(data, { kind: "TESTIMONY", title: short(doc.name), text: short(doc.text) });
+      topics = [churchTopic(cid)];
       break;
 
     case "reply": {

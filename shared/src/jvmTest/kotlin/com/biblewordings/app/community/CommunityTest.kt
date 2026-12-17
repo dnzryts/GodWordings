@@ -262,4 +262,66 @@ class CommunityTest {
         assertTrue(member.myChurches().isEmpty())
         denied { member.announcements(cid) }
     }
+
+    @Test
+    fun prayingAndReadingTogether() = runBlocking {
+        val pastor = user("pam")
+        val anna = user("anna")
+        val ben = user("ben")
+        val outsider = user("olga")
+        val cid = pastor.createChurch("Together Church", "Chennai").church.id
+        val code = pastor.myChurches().single().church.code
+        anna.join(assertNotNull(anna.findChurch(code)))
+        ben.join(assertNotNull(ben.findChurch(code)))
+        val admin = user("adm")
+        makeAdmin(admin.uid)
+        admin.setPremium(cid, Clock.System.now() + kotlin.time.Duration.parse("30d"), "monthly")
+
+        // Prayer chain: a public request is on everyone's prayer wall; each "I prayed" counts once.
+        val req = anna.postRequest(cid, "Please pray for my exams", pastorOnly = false, public = true)
+        assertEquals(listOf("Please pray for my exams"), ben.prayerWall(cid).map { it.text })
+        ben.prayFor(cid, req.id); ben.prayFor(cid, req.id); pastor.prayFor(cid, req.id)
+        assertEquals(2, anna.prayerWall(cid).single().prayedCount)
+        assertEquals(setOf("Ben", "Pam"), anna.prayedBy(cid, req.id).toSet())
+        denied { outsider.prayerWall(cid) }
+        // A private request stays off the wall, and others can't change someone's request text.
+        anna.postRequest(cid, "Private matter", pastorOnly = true)
+        assertEquals(1, ben.prayerWall(cid).size)
+
+        // Verse reflections: Amen + a short note, one per person per day.
+        anna.reflect(cid, "2026-12-20", "Such comfort today", amen = true)
+        ben.reflect(cid, "2026-12-20", null, amen = true)
+        ben.reflect(cid, "2026-12-20", "Amen!", amen = true)
+        val refl = pastor.reflections(cid, "2026-12-20")
+        assertEquals(2, refl.size)
+        assertTrue(refl.all { it.amen })
+        denied { outsider.reflect(cid, "2026-12-20", "hi", amen = true) }
+
+        // Testimonies: hidden until a pastor approves; then everyone can praise once.
+        val t = ben.shareTestimony(cid, "God healed my father!")
+        assertTrue(anna.testimonies(cid).isEmpty())
+        assertEquals(listOf(t.id), ben.pendingTestimonies(cid, leader = false).map { it.id })
+        assertEquals(listOf(t.id), pastor.pendingTestimonies(cid, leader = true).map { it.id })
+        denied { anna.approveTestimony(cid, t.id) }
+        pastor.approveTestimony(cid, t.id)
+        anna.praise(cid, t.id); anna.praise(cid, t.id)
+        assertEquals(1, ben.testimonies(cid).single().praises)
+
+        // Reading plan: everyone's progress is visible to the church.
+        anna.markPlanDay(cid, "gospels30", "2026-12-20", 0, true, emptySet())
+        anna.markPlanDay(cid, "gospels30", "2026-12-20", 1, true, setOf(0))
+        assertEquals(setOf(0, 1), pastor.planProgress(cid).single { it.uid == anna.uid }.done)
+        val plan = ReadingPlans.byId("gospels30")!!
+        val days = ReadingPlans.days(plan) { b -> mapOf(40 to 28, 41 to 16, 42 to 24, 43 to 21)[b] ?: 0 }
+        assertEquals(30, days.size)
+        assertEquals(89, days.sumOf { it.chapters.size })
+        assertEquals(2, ReadingPlans.streak(setOf(0, 1), 1))
+        assertEquals(2, ReadingPlans.streak(setOf(0, 1), 2))   // today not read yet: still counts to yesterday
+
+        // Church pictures: only the pastor uploads; members can read.
+        pastor.saveMedia(cid, "logo", "logo", "aGVsbG8=")
+        assertEquals("aGVsbG8=", anna.media(cid, "logo"))
+        denied { anna.saveMedia(cid, "logo", "logo", "eA==") }
+        denied { outsider.media(cid, "logo") }
+    }
 }

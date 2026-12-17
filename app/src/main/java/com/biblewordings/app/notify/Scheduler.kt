@@ -109,7 +109,7 @@ object Scheduler {
         val at = date.atTime(time)
         if (!at.isAfter(now) || at.isAfter(now.plusDays(14))) return@mapNotNull null
         val key = "cverse_${v.churchId}_${v.date}"
-        Alarm(key, at, ReminderWorker.KIND_CHURCH_VERSE, v.time, 0, mapOf("church" to v.church, "ref" to v.ref, "text" to v.text, "key" to key))
+        Alarm(key, at, ReminderWorker.KIND_CHURCH_VERSE, v.time, 0, mapOf("church" to v.church, "ref" to v.ref, "text" to v.text, "key" to key, "cid" to v.churchId))
     }
 
     private fun pending(context: Context, key: String, a: Alarm?, flags: Int): PendingIntent? {

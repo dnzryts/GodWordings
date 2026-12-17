@@ -38,6 +38,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -107,6 +109,8 @@ fun TodayScreen(
         suspend fun verseAt(page: Int): Verse =
             loaded[page] ?: DailyVerses.verse(s, dateAt(page)).also { loaded[page] = it }
         val copied = tr("Verse copied", "வசனம் நகலெடுக்கப்பட்டது")
+        var sharing by remember { mutableStateOf<Pair<PendingShare.Verse, com.biblewordings.app.data.Scene>?>(null) }
+        sharing?.let { (v, sc) -> ShareVerseDialog(v.text, v.ref, v.tamil, sc) { sharing = null } }
         val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
         DailyVerseDeck(
             days = 7, lang = s.lang, second = s.second, showBoth = s.showBoth, minHeight = 420.dp,
@@ -132,8 +136,7 @@ fun TodayScreen(
                 scope.launch {
                     val v = verseAt(page)
                     val sc = (state.verses.topics[refAt(page).topic] ?: state.verses.topics.values.first()).scene
-                    val path = ShareCards.verseCard(tm, v.text(lg), v.ref(lg), sc, lg == Lang.TA)
-                    platform.shareFile(path, "image/png", "“${v.text(lg)}” — ${v.ref(lg)}")
+                    sharing = PendingShare.Verse(v.text(lg), v.ref(lg), lg == Lang.TA) to sc
                 }
             },
             onOpen = { page -> val r = refAt(page); onBibleAt(r.book, r.chapter) },

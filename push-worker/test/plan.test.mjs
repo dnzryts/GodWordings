@@ -123,3 +123,27 @@ test("church settings: only the pastor (owner) can send the quiet update to the 
   assert.deepEqual(r.topics, [churchTopic("c1")]);
   await assert.rejects(run("settings", "churches/c1", "anna", docs), /author/);
 });
+
+test("prayer chain: public request goes to the whole church; 'I prayed' goes to the person who asked", async () => {
+  const wall = await run("request", "churches/c1/requests/r9", "anna",
+    { "churches/c1/requests/r9": { uid: "anna", name: "Anna", text: "Exams", public: true, pastorOnly: false, createdAt: recent } });
+  assert.equal(wall.data.kind, "PRAYER");
+  assert.deepEqual(wall.topics, [churchTopic("c1")]);
+  const p = await run("prayed", "churches/c1/requests/r9/prayed/ben", "ben", {
+    "churches/c1/requests/r9": { uid: "anna", text: "Exams", public: true },
+    "churches/c1/requests/r9/prayed/ben": { uid: "ben", name: "Ben", at: recent },
+  });
+  assert.equal(p.data.kind, "PRAYED");
+  assert.deepEqual(p.tokens.sort(), ["tok-anna", "tok-anna2"]);
+});
+
+test("testimonies: new ones go to pastor and leaders; approved ones to the church", async () => {
+  const n = await run("testimonyNew", "churches/c1/testimonies/t1", "anna",
+    { "churches/c1/testimonies/t1": { uid: "anna", name: "Anna", text: "Healed", approved: false, createdAt: recent } });
+  assert.deepEqual(n.tokens.sort(), ["tok-leader", "tok-pastor"]);
+  const a = await run("testimony", "churches/c1/testimonies/t1", "pastor",
+    { "churches/c1/testimonies/t1": { uid: "anna", name: "Anna", text: "Healed", approved: true, approvedBy: "pastor", approvedAt: recent } });
+  assert.deepEqual(a.topics, [churchTopic("c1")]);
+  await assert.rejects(run("testimony", "churches/c1/testimonies/t1", "anna",
+    { "churches/c1/testimonies/t1": { uid: "anna", approved: true, approvedBy: "pastor", approvedAt: recent } }), /author/);
+});
