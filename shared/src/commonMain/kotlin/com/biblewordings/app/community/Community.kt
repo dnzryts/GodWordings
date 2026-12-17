@@ -179,12 +179,17 @@ class Community(val auth: FireAuth, private val db: FireStore, private val keys:
     suspend fun myChurches(): List<MyChurch> {
         val ids = db.get("users/$uid")?.strings("churches") ?: emptyList()
         return ids.mapNotNull { id ->
-            // A church you were removed from answers "permission denied": just leave it out.
-            val c = runCatching { db.get("churches/$id") }.getOrNull()?.let(::church) ?: return@mapNotNull null
-            val m = runCatching { db.get("churches/$id/members/$uid") }.getOrNull()?.let(::member) ?: return@mapNotNull null
+            // Only a definite answer leaves a church out: it was deleted, or you were removed ("permission denied").
+            // Anything else (no internet, a timeout, a server hiccup) is an error, so the app keeps showing your
+            // church and offers to retry, instead of looking as if you'd been removed.
+            val c = goneIfDenied { db.get("churches/$id") }?.let(::church) ?: return@mapNotNull null
+            val m = goneIfDenied { db.get("churches/$id/members/$uid") }?.let(::member) ?: return@mapNotNull null
             MyChurch(c, m)
         }
     }
+
+    private inline fun goneIfDenied(read: () -> Doc?): Doc? =
+        try { read() } catch (e: FirebaseException) { if (e.permissionDenied || e.status == 404) null else throw e }
 
     private suspend fun setMyChurches(change: (List<String>) -> List<String>) {
         val ids = db.get("users/$uid")?.strings("churches") ?: emptyList()
