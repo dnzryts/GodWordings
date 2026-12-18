@@ -83,10 +83,14 @@ fun PrayScreen(state: AppState, s: Settings, onChurch: () -> Unit = {}) {
         }
         if (s.prayerTimes.isEmpty()) {
             Spacer(Modifier.height(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Quick-add suggestions; they wrap onto the next line instead of squeezing.
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 listOf("06:00" to tr("Morning", "காலை"), "12:00" to tr("Noon", "மதியம்"), "21:00" to tr("Night", "இரவு"))
                     .forEach { (t, l) ->
-                        OutlinedButton(onClick = { state.addPrayerTime(t) }) { Text("$l ${label12(t)}") }
+                        OutlinedButton(onClick = { state.addPrayerTime(t) }) { Text("$l ${label12(t)}", maxLines = 1, softWrap = false) }
                     }
             }
         }
