@@ -75,7 +75,8 @@ private fun Feature(icon: ImageVector, text: String) {
  * activation; the app owner switches it on after payment.
  */
 @Composable
-internal fun PaidFeatureCard(c: Community, mc: MyChurch, modifier: Modifier = Modifier) {
+/** [scrollable] = false when the card sits inside a list that already scrolls (scrolling inside scrolling crashes). */
+internal fun PaidFeatureCard(c: Community, mc: MyChurch, modifier: Modifier = Modifier, scrollable: Boolean = true) {
     val scope = rememberCoroutineScope()
     var request by remember(mc.church.id) { mutableStateOf<ActivationRequest?>(null) }
     var trialDays by remember { mutableIntStateOf(14) }
@@ -85,11 +86,11 @@ internal fun PaidFeatureCard(c: Community, mc: MyChurch, modifier: Modifier = Mo
     var failed by remember { mutableStateOf(false) }
     val isPastor = mc.me.role == Role.PASTOR
     LaunchedEffect(mc.church.id) {
-        if (isPastor) request = c.activationRequest(mc.church.id)
+        if (isPastor) request = runCatching { c.activationRequest(mc.church.id) }.getOrNull()
         trialDays = runCatching { c.trialDays() }.getOrDefault(14)
         loaded = true
     }
-    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp)) {
+    Column(modifier.fillMaxWidth().then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(16.dp)) {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
             Column(Modifier.padding(18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

@@ -76,7 +76,7 @@ internal fun TogetherPage(c: Community, mc: MyChurch, s: Settings, onBibleAt: (I
                 "ஒருவருக்காக ஒருவர் ஜெபியுங்கள். சபை ஜெபிக்கிறது என்று அவர்கள் அறிய \"ஜெபித்தேன்\" என்பதைத் தொடவும்."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (!mc.church.isPremium) item { PaidFeatureCard(c, mc) }
+        if (!mc.church.isPremium) item { PaidFeatureCard(c, mc, scrollable = false) }
         val requests = wall
         if (requests == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         else if (requests.isEmpty() && mc.church.isPremium) item {
