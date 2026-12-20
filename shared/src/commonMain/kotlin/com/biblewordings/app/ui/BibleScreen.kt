@@ -346,7 +346,8 @@ private fun Reader(
                         onTap = { if (immersive) controls = !controls })
                 }
             }
-            AnimatedVisibility(visible = immersive && controls) {
+            ListenBar(if (s.bible.lang == Lang.TA) "ta" else "en", paper.bg, paper.text, paper.accent)
+            AnimatedVisibility(visible = immersive && controls && !ReadAloud.playing) {
                 ReaderBottomBar(s, paper,
                     onPrev = { scope.launch { pager.animateScrollToPage((pager.currentPage - 1).coerceAtLeast(0)) } },
                     onNext = { scope.launch { pager.animateScrollToPage((pager.currentPage + 1).coerceAtMost(pages.size - 1)) } },

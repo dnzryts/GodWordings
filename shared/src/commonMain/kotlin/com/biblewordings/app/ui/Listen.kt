@@ -25,6 +25,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -78,7 +82,59 @@ object Sounds {
  * Reads a chapter aloud, verse by verse, so the reader can follow the highlighted verse.
  * When a chapter ends, [finished] tells the reader to turn the page and carry on.
  */
+@kotlinx.serialization.Serializable
+private data class ListenPrefs(val rate: Float = 1f, val gender: String = "f", val voiceEn: String = "", val voiceTa: String = "")
+
 object ReadAloud {
+    // ---- how it sounds (saved) ----
+    private var prefs = runCatching {
+        com.biblewordings.app.data.AppJson.decodeFromString(ListenPrefs.serializer(), AppFiles.read("listen.json") ?: "{}")
+    }.getOrDefault(ListenPrefs())
+        set(v) { field = v; rate = v.rate; gender = v.gender; voiceVersion++
+            runCatching { AppFiles.write("listen.json", com.biblewordings.app.data.AppJson.encodeToString(ListenPrefs.serializer(), v)) } }
+    var rate by mutableStateOf(prefs.rate); private set
+    var gender by mutableStateOf(prefs.gender); private set
+    var voiceVersion by mutableIntStateOf(0); private set
+    private val voiceCache = mutableMapOf<String, List<com.biblewordings.app.platform.VoiceInfo>>()
+
+    val speeds = listOf(0.75f, 1f, 1.25f, 1.5f)
+    fun nextSpeed() { setRate(speeds[(speeds.indexOf(rate).takeIf { it >= 0 } ?: 1).let { (it + 1) % speeds.size }]) }
+    fun setRate(r: Float) { prefs = prefs.copy(rate = r); restartVerse() }
+    fun setGender(g: String) { prefs = prefs.copy(gender = g, voiceEn = "", voiceTa = ""); restartVerse() }
+    fun chosenVoice(l: String) = if (l == "ta") prefs.voiceTa else prefs.voiceEn
+    fun setVoice(l: String, v: com.biblewordings.app.platform.VoiceInfo) {
+        prefs = if (l == "ta") prefs.copy(voiceTa = v.id, gender = v.gender ?: prefs.gender) else prefs.copy(voiceEn = v.id, gender = v.gender ?: prefs.gender)
+        restartVerse()
+    }
+
+    fun voices(l: String, onResult: (List<com.biblewordings.app.platform.VoiceInfo>) -> Unit) {
+        voiceCache[l]?.let { onResult(it); return }
+        Platform.services.voices(l) { list -> if (list.isNotEmpty()) voiceCache[l] = list; onResult(list) }
+    }
+
+    /** The voice and pitch to use: an exact pick, else a voice of the chosen gender, else a pitch shift. */
+    private fun sound(l: String, use: (voice: String?, pitch: Float) -> Unit) {
+        val exact = chosenVoice(l).ifBlank { null }
+        if (exact != null) { use(exact, 1f); return }
+        voices(l) { list ->
+            val match = list.firstOrNull { it.gender == gender && !it.online } ?: list.firstOrNull { it.gender == gender }
+            when {
+                match != null -> use(match.id, 1f)
+                gender == "m" -> use(null, 0.82f)
+                else -> use(null, 1.08f)
+            }
+        }
+    }
+
+    fun preview(l: String, voice: com.biblewordings.app.platform.VoiceInfo?) {
+        stop()
+        val text = if (l == "ta") "கர்த்தர் என் மேய்ப்பராயிருக்கிறார்; நான் தாழ்ச்சியடையேன்." else "The Lord is my shepherd; I shall not want."
+        if (voice != null) Platform.services.speak(text, l, rate, 1f, voice.id) {}
+        else sound(l) { v, p -> Platform.services.speak(text, l, rate, p, v) {} }
+    }
+
+    private fun restartVerse() { if (playing) { session++; Platform.services.stopSpeaking(); speakCurrent(session) } }
+
     var book by mutableIntStateOf(0); private set
     var chapter by mutableIntStateOf(0); private set
     var verse by mutableIntStateOf(0); private set
@@ -108,11 +164,14 @@ object ReadAloud {
             finished = book to chapter
             return
         }
-        Platform.services.speak(verses[verse - 1], lang) { ok ->
-            if (s != session || !playing) return@speak
-            if (!ok) { noVoice = lang; stop(); return@speak }
-            verse++
-            speakCurrent(s)
+        sound(lang) { voice, pitch ->
+            if (s != session || !playing) return@sound
+            Platform.services.speak(verses[verse - 1], lang, rate, pitch, voice) { ok ->
+                if (s != session || !playing) return@speak
+                if (!ok) { noVoice = lang; stop(); return@speak }
+                verse++
+                speakCurrent(s)
+            }
         }
     }
 
@@ -263,3 +322,89 @@ fun QuietPrayerScreen(minutes: Int, music: Boolean, verse: String, lang: Lang, o
         }
     }
 }
+
+/** Little player under the Bible reader while it reads aloud: stop, speed, female/male voice, voice list. */
+@Composable
+fun ListenBar(lang: String, bg: Color, ink: Color, accent: Color) {
+    if (!ReadAloud.playing) return
+    var pick by remember { mutableStateOf(false) }
+    if (pick) VoicePicker(lang) { pick = false }
+    androidx.compose.material3.Surface(color = bg, shadowElevation = 8.dp, shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)) {
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.IconButton(onClick = { ReadAloud.stop() }) {
+                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Stop, tr("Stop", "நிறுத்து"), tint = accent)
+            }
+            Text(trf("Verse {0}", "வசனம் {0}", ReadAloud.verse), color = ink, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+            val r = ReadAloud.rate
+            TextButton(onClick = { ReadAloud.nextSpeed() }) {
+                Text((if (r == r.toInt().toFloat()) "${r.toInt()}" else "$r") + "×", color = ink, fontWeight = FontWeight.Bold)
+            }
+            TextButton(onClick = { ReadAloud.setGender(if (ReadAloud.gender == "m") "f" else "m") }) {
+                Text(if (ReadAloud.gender == "m") "♂ " + tr("Male", "ஆண்") else "♀ " + tr("Female", "பெண்"), color = ink)
+            }
+            androidx.compose.material3.IconButton(onClick = { pick = true }) {
+                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Tune, tr("Voices", "குரல்கள்"), tint = ink)
+            }
+        }
+    }
+}
+
+@Composable
+fun VoicePicker(lang: String, onDismiss: () -> Unit) {
+    var list by remember { mutableStateOf<List<com.biblewordings.app.platform.VoiceInfo>?>(null) }
+    LaunchedEffect(lang) { ReadAloud.voices(lang) { list = it } }
+    val platform = LocalPlatform.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(tr("Reading voice", "வாசிக்கும் குரல்")) },
+        text = {
+            Column(Modifier.androidxVerticalScroll()) {
+                Text(tr("Speed", "வேகம்"), style = MaterialTheme.typography.labelLarge)
+                FlowRowCompat {
+                    ReadAloud.speeds.forEach { sp ->
+                        FilterChip(ReadAloud.rate == sp, { ReadAloud.setRate(sp) }, { Text("$sp×".replace(".0×", "×")) })
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(tr("Voice", "குரல்"), style = MaterialTheme.typography.labelLarge)
+                FlowRowCompat {
+                    FilterChip(ReadAloud.gender == "f" && ReadAloud.chosenVoice(lang).isBlank(), { ReadAloud.setGender("f") }, { Text("♀ " + tr("Female", "பெண்")) })
+                    FilterChip(ReadAloud.gender == "m" && ReadAloud.chosenVoice(lang).isBlank(), { ReadAloud.setGender("m") }, { Text("♂ " + tr("Male", "ஆண்")) })
+                }
+                val l = list
+                when {
+                    l == null -> Text("…")
+                    l.isEmpty() -> Text(tr("No voices found for this language.", "இந்த மொழிக்கு குரல்கள் இல்லை."))
+                    else -> {
+                        Spacer(Modifier.height(6.dp))
+                        Text(tr("Or pick one (tap ▶ to hear it):", "அல்லது ஒன்றைத் தேர்ந்தெடுங்கள் (▶ தொட்டுக் கேளுங்கள்):"),
+                            style = MaterialTheme.typography.bodySmall)
+                        l.forEachIndexed { i, v ->
+                            val selected = ReadAloud.chosenVoice(lang) == v.id
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                androidx.compose.material3.RadioButton(selected, { ReadAloud.setVoice(lang, v) })
+                                Column(Modifier.weight(1f)) {
+                                    Text(trf("Voice {0}", "குரல் {0}", i + 1) + when (v.gender) { "f" -> " · ♀"; "m" -> " · ♂"; else -> "" })
+                                    Text(v.region + if (v.online) " · " + tr("needs internet", "இணையம் தேவை") else "",
+                                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                androidx.compose.material3.IconButton(onClick = { ReadAloud.preview(lang, v) }) {
+                                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.PlayArrow, tr("Hear", "கேள்"))
+                                }
+                            }
+                        }
+                    }
+                }
+                TextButton(onClick = { platform.openVoiceSettings() }) { Text(tr("Get more voices…", "மேலும் குரல்கள்…")) }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Done", "சரி")) } },
+    )
+}
+
+@Composable
+private fun Modifier.androidxVerticalScroll() = this.verticalScroll(androidx.compose.foundation.rememberScrollState())
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FlowRowCompat(content: @Composable () -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }

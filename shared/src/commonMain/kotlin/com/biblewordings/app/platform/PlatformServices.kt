@@ -91,7 +91,9 @@ interface PlatformServices {
      * Reads [text] aloud in [lang] ("en" / "ta"). [onDone] runs when it finishes (true) or
      * could not speak, e.g. no voice for that language (false).
      */
-    fun speak(text: String, lang: String, onDone: (Boolean) -> Unit) = onDone(false)
+    fun speak(text: String, lang: String, rate: Float = 1f, pitch: Float = 1f, voice: String? = null, onDone: (Boolean) -> Unit) = onDone(false)
+    /** Reading voices installed for [lang] ("en" / "ta"). */
+    fun voices(lang: String, onResult: (List<VoiceInfo>) -> Unit) = onResult(emptyList())
     fun stopSpeaking() {}
     /** Opens the phone's text-to-speech settings (to install a Tamil voice). */
     fun openVoiceSettings() {}
@@ -116,6 +118,9 @@ val LocalPlatform = staticCompositionLocalOf<PlatformServices> { error("Platform
 object Platform {
     lateinit var services: PlatformServices
 }
+
+/** A text-to-speech voice. [gender] is "f", "m" or null when the phone doesn't say. */
+data class VoiceInfo(val id: String, val region: String, val gender: String?, val online: Boolean)
 
 /** Apps a verse card can be posted to directly. */
 enum class ShareTarget(val androidPackage: String) { INSTAGRAM("com.instagram.android"), WHATSAPP("com.whatsapp"), WHATSAPP_BUSINESS("com.whatsapp.w4b") }

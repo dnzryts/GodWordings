@@ -382,15 +382,21 @@ class AndroidPlatform(private val app: Context) : PlatformServices {
         }
     }
 
-    override fun speak(text: String, lang: String, onDone: (Boolean) -> Unit) {
+    override fun speak(text: String, lang: String, rate: Float, pitch: Float, voice: String?, onDone: (Boolean) -> Unit) {
         withTts {
             val t = tts ?: return@withTts onDone(false)
-            val locale = if (lang == "ta") java.util.Locale("ta", "IN") else java.util.Locale.getDefault().takeIf { it.language == "en" } ?: java.util.Locale.US
-            val ok = t.setLanguage(locale)
-            if (ok == android.speech.tts.TextToSpeech.LANG_MISSING_DATA || ok == android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED) {
-                onDone(false); return@withTts
+            val chosen = voice?.let { id -> runCatching { t.voices?.firstOrNull { it.name == id } }.getOrNull() }
+            if (chosen != null && runCatching { t.setVoice(chosen) }.getOrDefault(-1) == android.speech.tts.TextToSpeech.SUCCESS) {
+                // voice set
+            } else {
+                val locale = if (lang == "ta") java.util.Locale("ta", "IN") else java.util.Locale.getDefault().takeIf { it.language == "en" } ?: java.util.Locale.US
+                val ok = t.setLanguage(locale)
+                if (ok == android.speech.tts.TextToSpeech.LANG_MISSING_DATA || ok == android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED) {
+                    onDone(false); return@withTts
+                }
             }
-            t.setSpeechRate(if (lang == "ta") 0.9f else 0.95f)
+            t.setSpeechRate((if (lang == "ta") 0.9f else 0.95f) * rate)
+            t.setPitch(pitch)
             val id = "u" + System.nanoTime()
             ttsDone[id] = onDone
             t.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, id)
@@ -399,6 +405,34 @@ class AndroidPlatform(private val app: Context) : PlatformServices {
     }
 
     override fun stopSpeaking() { ttsDone.clear(); tts?.stop() }
+
+    override fun voices(lang: String, onResult: (List<com.biblewordings.app.platform.VoiceInfo>) -> Unit) {
+        withTts {
+            val list = runCatching { tts?.voices.orEmpty() }.getOrDefault(emptySet())
+                .filter { v ->
+                    v.locale.language == lang && !v.features.orEmpty().contains(android.speech.tts.TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) &&
+                        (lang == "ta" || v.locale.country in setOf("IN", "US", "GB", "AU", "SG"))
+                }
+                .sortedWith(compareBy({ it.isNetworkConnectionRequired }, { it.locale.country != "IN" }, { it.name }))
+                .map { v ->
+                    com.biblewordings.app.platform.VoiceInfo(v.name, v.locale.displayCountry.ifBlank { v.locale.country }, guessGender(v), v.isNetworkConnectionRequired)
+                }
+            onResult(list)
+        }
+    }
+
+    /** Phones rarely say a voice's gender; these are the known names of Google and Samsung voices. */
+    private fun guessGender(v: android.speech.tts.Voice): String? {
+        val n = v.name.lowercase()
+        v.features.orEmpty().forEach { f -> if (f.contains("female")) return "f" else if (f.contains("male")) return "m" }
+        if ("female" in n) return "f"
+        if ("male" in n) return "m"
+        Regex("smt([fm])\\d").find(n)?.let { return it.groupValues[1] }
+        val code = Regex("-x-([a-z]{3})").find(n)?.groupValues?.get(1) ?: return null
+        val female = setOf("iob", "iog", "sfg", "tpc", "tpf", "gba", "gbc", "gbg", "ahp", "cxx", "ene", "aua", "auc")
+        val male = setOf("iol", "iom", "tpd", "gbb", "gbd", "rjs", "mym", "aub", "aud")
+        return when (code) { in female -> "f"; in male -> "m"; else -> null }
+    }
 
     override fun openVoiceSettings() {
         runCatching { app.startActivity(Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
