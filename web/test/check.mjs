@@ -3,7 +3,8 @@
 import { chromium } from 'playwright';
 
 const url = process.argv[2] || 'http://localhost:8080/';
-const browser = await chromium.launch();
+// The CI machine has no GPU: let Chrome draw WebGL in software (test only).
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
 const page = await browser.newPage({ viewport: { width: 412, height: 860 }, deviceScaleFactor: 1 });
 const errors = [];
 page.on('console', m => { const t = `[${m.type()}] ${m.text()}`; if (m.type() === 'error' || m.type() === 'warning' || m.text().includes('BW-')) errors.push(t); console.log('CONSOLE ' + t.slice(0, 1500)); });
@@ -14,6 +15,10 @@ let started = true;
 try { await page.waitForSelector('#bw-loading', { state: 'detached', timeout: 90000 }); }
 catch { started = false; }
 console.log(`STARTED=${started} after ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+await page.waitForTimeout(1200);
+{ const p0 = (await page.screenshot()).toString('base64'); for (let i = 0; i < p0.length; i += 4000) console.log('BW64 intro ' + p0.slice(i, i + 4000)); }
+console.log('WEBGL ' + await page.evaluate(() => { const c = document.createElement('canvas'); const g = c.getContext('webgl2') || c.getContext('webgl'); return g ? (g.getParameter(g.VERSION) + ' / ' + g.getParameter(g.RENDERER)) : 'none'; }));
+console.log('CANVAS ' + await page.evaluate(() => [...document.querySelectorAll('canvas')].map(c => c.width + 'x' + c.height + ' ' + getComputedStyle(c).display).join(', ')));
 await page.waitForTimeout(6000);
 const shots = [['today', null]];
 for (const [name] of shots) {
