@@ -1,5 +1,9 @@
 package com.biblewordings.app.ui
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.ui.layout.boundsInWindow
@@ -202,19 +206,43 @@ fun FloatingNavBar(items: List<Pair<androidx.compose.ui.graphics.vector.ImageVec
             border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.5f)),
             modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(),
         ) {
-            Row(Modifier.height(66.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                items.forEachIndexed { i, (icon, label) ->
-                    val sel = i == selected
-                    val bg by androidx.compose.animation.animateColorAsState(if (sel) cs.primaryContainer else Color.Transparent, label = "navBg")
-                    val fg = if (sel) cs.onPrimaryContainer else cs.onSurfaceVariant
-                    Column(
-                        Modifier.weight(1f).padding(horizontal = 2.dp).clip(RoundedCornerShape(24.dp)).background(bg)
-                            .clickable { onSelect(i) }.padding(vertical = 7.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Icon(icon, label, tint = fg, modifier = Modifier.size(22.dp))
-                        Text(label, style = MaterialTheme.typography.labelSmall, color = fg, maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            // One highlight pill that slides to the chosen item (no per-button ripple, which could leave two looking selected).
+            val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.height(66.dp).padding(horizontal = 6.dp)) {
+                val itemW = maxWidth / items.size
+                val pillX by androidx.compose.animation.core.animateDpAsState(
+                    itemW * selected,
+                    androidx.compose.animation.core.spring(dampingRatio = 0.75f, stiffness = 400f), label = "navPill",
+                )
+                Box(
+                    Modifier.offset(x = pillX).width(itemW).fillMaxHeight().padding(horizontal = 2.dp, vertical = 5.dp)
+                        .clip(RoundedCornerShape(24.dp)).background(cs.primaryContainer)
+                )
+                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                    items.forEachIndexed { i, (icon, label) ->
+                        val sel = i == selected
+                        val fg by androidx.compose.animation.animateColorAsState(if (sel) cs.onPrimaryContainer else cs.onSurfaceVariant, label = "navFg")
+                        val scale by androidx.compose.animation.core.animateFloatAsState(
+                            if (sel) 1.12f else 1f,
+                            androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 500f), label = "navIcon",
+                        )
+                        Column(
+                            Modifier.weight(1f).fillMaxHeight()
+                                .clickable(
+                                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                    indication = null,
+                                ) {
+                                    if (i != selected) haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                    onSelect(i)
+                                },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(icon, label, tint = fg, modifier = Modifier.size(22.dp).graphicsLayer { scaleX = scale; scaleY = scale })
+                            Text(label, style = MaterialTheme.typography.labelSmall, color = fg, maxLines = 1,
+                                fontWeight = if (sel) androidx.compose.ui.text.font.FontWeight.SemiBold else null,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        }
                     }
                 }
             }
