@@ -218,12 +218,16 @@ private fun TranslationPicker(state: AppState, s: Settings, tint: Color = Color.
     var open by remember { mutableStateOf(false) }
     val choices = Translation.forLang(s.lang)
     Box {
-        AssistChip(
+        // Compact so the reader's toolbar keeps room for listen, search, reading mode and the menu.
+        androidx.compose.material3.OutlinedButton(
             onClick = { if (choices.size > 1) open = true },
-            label = { Text(s.bible.short, color = tint) },
-            trailingIcon = { if (choices.size > 1) Icon(Icons.Filled.ArrowDropDown, null, tint = if (tint == Color.Unspecified) LocalContentColor.current else tint) },
-            border = if (tint == Color.Unspecified) androidx.compose.material3.AssistChipDefaults.assistChipBorder(true) else androidx.compose.foundation.BorderStroke(1.dp, tint.copy(alpha = 0.5f)),
-        )
+            contentPadding = PaddingValues(start = 10.dp, end = if (choices.size > 1) 2.dp else 10.dp),
+            modifier = Modifier.height(32.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, (if (tint == Color.Unspecified) LocalContentColor.current else tint).copy(alpha = 0.4f)),
+        ) {
+            Text(s.bible.short, color = tint, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            if (choices.size > 1) Icon(Icons.Filled.ArrowDropDown, null, tint = if (tint == Color.Unspecified) LocalContentColor.current else tint)
+        }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             choices.forEach { t ->
                 DropdownMenuItem(
@@ -386,26 +390,27 @@ private fun ReaderToolbar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (immersive) IconButton(onClick = { onImmersive(false) }) { Icon(Icons.Filled.Close, tr("Exit reading mode", "வாசிப்பு முறையிலிருந்து வெளியேறு"), tint = paper.text) }
-            TextButton(onClick = onBooks) {
-                Text(bookName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = paper.text)
-                Icon(Icons.Filled.ArrowDropDown, null, tint = paper.text)
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onBooks, modifier = Modifier.weight(1f, fill = false), contentPadding = PaddingValues(start = 8.dp, end = 0.dp)) {
+                    Text(bookName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = paper.text, modifier = Modifier.weight(1f, fill = false))
+                    Icon(Icons.Filled.ArrowDropDown, null, tint = paper.text)
+                }
+                TextButton(onClick = onChapters, contentPadding = PaddingValues(start = 4.dp, end = 0.dp)) {
+                    Text("$chapter", fontWeight = FontWeight.Bold, color = paper.text); Icon(Icons.Filled.ArrowDropDown, null, tint = paper.text)
+                }
             }
-            TextButton(onClick = onChapters) {
-                Text("$chapter", fontWeight = FontWeight.Bold, color = paper.text); Icon(Icons.Filled.ArrowDropDown, null, tint = paper.text)
-            }
-            Spacer(Modifier.weight(1f))
             TranslationPicker(state, s, paper.text)
-            IconButton(onClick = onListen) {
+            IconButton(onClick = onListen, modifier = Modifier.size(40.dp)) {
                 Icon(if (listening) Icons.Filled.Stop else Icons.Filled.Headphones,
                     if (listening) tr("Stop reading aloud", "வாசிப்பதை நிறுத்து") else tr("Listen", "கேளுங்கள்"),
                     tint = if (listening) paper.accent else paper.text)
             }
-            IconButton(onClick = onSearch) { Icon(Icons.Filled.Search, tr("Search", "தேடு"), tint = paper.text) }
-            if (!immersive) IconButton(onClick = { onImmersive(true) }) {
+            IconButton(onClick = onSearch, modifier = Modifier.size(40.dp)) { Icon(Icons.Filled.Search, tr("Search", "தேடு"), tint = paper.text) }
+            if (!immersive) IconButton(onClick = { onImmersive(true) }, modifier = Modifier.size(40.dp)) {
                 Icon(Icons.Filled.Fullscreen, tr("Reading mode", "வாசிப்பு முறை"), tint = paper.accent)
             }
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, tr("More", "மேலும்"), tint = paper.text) }
+                IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) { Icon(Icons.Filled.MoreVert, tr("More", "மேலும்"), tint = paper.text) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(tr("Reading plans", "வாசிப்புத் திட்டங்கள்")) },
                         leadingIcon = { Icon(Icons.Filled.EventNote, null) }, onClick = { menu = false; onPlans() })
