@@ -16,6 +16,7 @@ kotlin {
     }
 
     sourceSets {
+        all { languageSettings.optIn("kotlin.io.encoding.ExperimentalEncodingApi") }
         wasmJsMain.dependencies {
             implementation(project(":shared"))
             implementation(compose.runtime)
