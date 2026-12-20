@@ -37,9 +37,7 @@ kotlin {
             group("storage") {
                 withAndroidTarget()
                 withJvm()
-                withIosX64()
-                withIosArm64()
-                withIosSimulatorArm64()
+                group("ios") { withIos() }
             }
         }
     }
