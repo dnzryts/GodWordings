@@ -40,6 +40,14 @@ jobs:
           ls -la site | head -40
           du -sh site
 
+      - name: Open it in a browser (headless Chrome)
+        continue-on-error: true
+        run: |
+          cd web/test && npm init -y >/dev/null && npm i playwright@1.49.1 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          (cd "$GITHUB_WORKSPACE/site" && python3 -m http.server 8080 >/dev/null 2>&1 &)
+          sleep 2
+          node check.mjs http://localhost:8080/
+
       - name: Upload site (download to test)
         uses: actions/upload-artifact@v4
         with:

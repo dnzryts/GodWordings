@@ -1,0 +1,33 @@
+// Opens the built site in headless Chrome (phone-sized), waits for the app to start,
+// prints console errors and a screenshot (base64) so the build log shows how it looks.
+import { chromium } from 'playwright';
+
+const url = process.argv[2] || 'http://localhost:8080/';
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 412, height: 860 }, deviceScaleFactor: 1 });
+const errors = [];
+page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errors.push(`[${m.type()}] ${m.text()}`); });
+page.on('pageerror', e => errors.push(`[pageerror] ${e.message}`));
+const t0 = Date.now();
+await page.goto(url);
+let started = true;
+try { await page.waitForSelector('#bw-loading', { state: 'detached', timeout: 90000 }); }
+catch { started = false; }
+console.log(`STARTED=${started} after ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+await page.waitForTimeout(6000);
+const shots = [['today', null]];
+for (const [name] of shots) {
+  const png = await page.screenshot();
+  console.log(`BWSHOT ${name} ${png.length}`);
+  const b64 = png.toString('base64');
+  for (let i = 0; i < b64.length; i += 4000) console.log('BW64 ' + name + ' ' + b64.slice(i, i + 4000));
+}
+// Tap the second bottom tab (Bible) and capture again.
+await page.mouse.click(412 * 0.3, 860 - 50);
+await page.waitForTimeout(5000);
+const png2 = await page.screenshot();
+const b2 = png2.toString('base64');
+for (let i = 0; i < b2.length; i += 4000) console.log('BW64 bible ' + b2.slice(i, i + 4000));
+console.log('ERRORS ' + errors.length);
+errors.slice(0, 40).forEach(e => console.log(e.slice(0, 500)));
+await browser.close();
