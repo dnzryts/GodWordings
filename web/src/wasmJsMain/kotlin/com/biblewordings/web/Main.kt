@@ -32,5 +32,6 @@ fun main() {
         }
     } catch (e: Throwable) {
         println("BW-CHECK viewport FAILED: " + e.stackTraceToString())
+        if (e is JsException) println("BW-CHECK js error: " + jsDescribe(e.thrownValue))
     }
 }
