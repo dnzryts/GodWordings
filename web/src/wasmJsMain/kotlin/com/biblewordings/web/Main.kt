@@ -10,6 +10,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
+import com.biblewordings.app.res.nunito
 
 /** The web app: the same screens as the phone app, drawn in the browser. */
 @OptIn(ExperimentalComposeUiApi::class)
