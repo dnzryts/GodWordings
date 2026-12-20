@@ -146,3 +146,13 @@ internal fun jsHideLoader(): Unit = js("{ const l = document.getElementById('bw-
 internal fun jsQuery(): String = js("window.location.search")
 
 internal fun jsDescribe(v: JsAny?): String = js("String((v && (v.stack || v.message)) || v)")
+
+/** Downloads a file from the site (base64), or null. */
+internal fun jsFetch(url: String, done: (String?) -> Unit): Unit = js("""{
+    fetch(url).then(r => r.ok ? r.arrayBuffer() : null).then(buf => {
+        if (!buf) { done(null); return; }
+        const b = new Uint8Array(buf); let s = '';
+        for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+        done(btoa(s));
+    }).catch(() => done(null));
+}""")

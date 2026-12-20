@@ -33,6 +33,12 @@ await page.waitForTimeout(5000);
 const png2 = await page.screenshot();
 const b2 = png2.toString('base64');
 for (let i = 0; i < b2.length; i += 4000) console.log('BW64 bible ' + b2.slice(i, i + 4000));
+// Tap the language button (top-left) for Tamil and capture.
+await page.mouse.click(36, 32);
+await page.waitForTimeout(2500);
+const png3 = await page.screenshot();
+const b3 = png3.toString('base64');
+for (let i = 0; i < b3.length; i += 4000) console.log('BW64 tamil ' + b3.slice(i, i + 4000));
 console.log('ERRORS ' + errors.length);
 errors.slice(0, 40).forEach(e => console.log(e.slice(0, 500)));
 await browser.close();
