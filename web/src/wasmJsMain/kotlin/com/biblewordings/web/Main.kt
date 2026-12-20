@@ -48,6 +48,23 @@ fun main() {
                         if (ready) com.biblewordings.app.ui.AppRoot(initialTab = com.biblewordings.app.ui.AppNav.openTab)
                     }
                 }
+                6 -> androidx.compose.material3.MaterialTheme(
+                    colorScheme = if (androidx.compose.foundation.isSystemInDarkTheme()) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme(),
+                ) { androidx.compose.material3.Text("Dark mode check works") }
+                7 -> {
+                    val f = androidx.compose.ui.text.font.FontFamily(org.jetbrains.compose.resources.Font(com.biblewordings.app.res.Res.font.nunito, androidx.compose.ui.text.font.FontWeight(400)))
+                    androidx.compose.material3.MaterialTheme { androidx.compose.material3.Text("Plain font works", fontFamily = f) }
+                }
+                8 -> {
+                    val f = androidx.compose.ui.text.font.FontFamily(org.jetbrains.compose.resources.Font(com.biblewordings.app.res.Res.font.nunito, androidx.compose.ui.text.font.FontWeight(700),
+                        androidx.compose.ui.text.font.FontStyle.Normal, androidx.compose.ui.text.font.FontVariation.Settings(androidx.compose.ui.text.font.FontVariation.weight(700))))
+                    androidx.compose.material3.MaterialTheme { androidx.compose.material3.Text("Variable font works", fontFamily = f) }
+                }
+                9 -> androidx.compose.material3.MaterialTheme(shapes = androidx.compose.material3.Shapes()) {
+                    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.MaterialTheme.typography.bodyLarge) {
+                        androidx.compose.material3.Text("Text style works")
+                    }
+                }
                 else -> BibleWordingsApp(platform)
             }
         }
