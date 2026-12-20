@@ -142,3 +142,5 @@ internal fun jsGoogleSignIn(clientId: String, done: (String?, String?) -> Unit):
 }""")
 
 internal fun jsHideLoader(): Unit = js("{ const l = document.getElementById('bw-loading'); if (l) { l.style.opacity = '0'; setTimeout(() => l.remove(), 400); } }")
+
+internal fun jsQuery(): String = js("window.location.search")

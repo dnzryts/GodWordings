@@ -23,8 +23,14 @@ fun main() {
             try { step(); println("BW-CHECK $name ok") } catch (e: Throwable) { println("BW-CHECK $name FAILED: " + e.stackTraceToString()) }
         }
     }
-    ComposeViewport("app") {
-        BibleWordingsApp(platform)
-        androidx.compose.runtime.LaunchedEffect(Unit) { jsHideLoader() }
+    val probe = jsQuery().contains("probe=1")
+    try {
+        ComposeViewport("app") {
+            androidx.compose.runtime.LaunchedEffect(Unit) { jsHideLoader() }
+            if (probe) androidx.compose.material3.MaterialTheme { androidx.compose.material3.Text("Compose works") }
+            else BibleWordingsApp(platform)
+        }
+    } catch (e: Throwable) {
+        println("BW-CHECK viewport FAILED: " + e.stackTraceToString())
     }
 }
