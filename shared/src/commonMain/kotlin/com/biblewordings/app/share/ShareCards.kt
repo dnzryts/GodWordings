@@ -216,13 +216,13 @@ object ShareCards {
             design.lettering == "script" && text.length > 170 -> "elegant"
             else -> design.lettering
         }
-        val verseStyle = when (lettering) {
-            "tamil" -> TextStyle(color = ink, brush = goldBrush, textAlign = TextAlign.Center, shadow = glow, fontFamily = FontFamily.Default, fontWeight = weight)
-            "script" -> TextStyle(color = ink, brush = goldBrush, textAlign = TextAlign.Center, shadow = glow, fontFamily = fonts?.script ?: FontFamily.Cursive)
-            "elegant" -> TextStyle(color = ink, brush = goldBrush, textAlign = TextAlign.Center, shadow = glow, fontFamily = fonts?.serifItalic ?: FontFamily.Serif,
+        val verseStyle = (when (lettering) {
+            "tamil" -> TextStyle(color = ink, textAlign = TextAlign.Center, shadow = glow, fontFamily = FontFamily.Default, fontWeight = weight)
+            "script" -> TextStyle(color = ink, textAlign = TextAlign.Center, shadow = glow, fontFamily = fonts?.script ?: FontFamily.Cursive)
+            "elegant" -> TextStyle(color = ink, textAlign = TextAlign.Center, shadow = glow, fontFamily = fonts?.serifItalic ?: FontFamily.Serif,
                 fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontWeight = weight)
-            else -> TextStyle(color = ink, brush = goldBrush, textAlign = TextAlign.Center, shadow = glow, fontFamily = FontFamily.Serif, fontWeight = weight)
-        }
+            else -> TextStyle(color = ink, textAlign = TextAlign.Center, shadow = glow, fontFamily = FontFamily.Serif, fontWeight = weight)
+        }).let { st -> if (goldBrush != null) st.merge(TextStyle(brush = goldBrush)) else st }
         val (start, min) = when (lettering) { "script" -> 92f to 44f; "elegant" -> 70f to 32f; "tamil" -> 50f to 24f; else -> 58f to 24f }
         // The reference in refined small capitals between two thin lines (drawn below).
         val refText = if (tamil) ref else ref.uppercase()
