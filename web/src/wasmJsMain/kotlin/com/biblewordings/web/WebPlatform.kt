@@ -1,4 +1,9 @@
-package com.biblewordings.app.platform
+package com.biblewordings.web
+
+import com.biblewordings.app.platform.AppFiles
+import com.biblewordings.app.platform.PdfEntry
+import com.biblewordings.app.platform.PlatformServices
+import com.biblewordings.app.platform.VoiceInfo
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -38,7 +43,7 @@ class WebPlatform : PlatformServices {
     }
 
     override fun shareFile(path: String, mime: String, text: String?) {
-        val bytes = FileBackend.read(path) ?: return toast("Nothing to share")
+        val bytes = AppFiles.readPath(path) ?: return toast("Nothing to share")
         jsShareFile(Base64.encode(bytes), path.substringAfterLast('/'), mime, text)
     }
 
@@ -151,7 +156,7 @@ class WebPlatform : PlatformServices {
     override fun openVoiceSettings() = toast("Voices come from your browser and computer settings")
 
     override fun playSound(path: String, channel: String, loop: Boolean, volume: Float) {
-        val bytes = FileBackend.read(path) ?: return
+        val bytes = AppFiles.readPath(path) ?: return
         jsPlay(Base64.encode(bytes), if (path.endsWith(".ogg")) "audio/ogg" else "audio/mpeg", channel, loop, volume.toDouble())
     }
 

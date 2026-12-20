@@ -1,11 +1,9 @@
-package com.biblewordings.shared
+package com.biblewordings.web
 
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
 import com.biblewordings.app.platform.AppFiles
 import com.biblewordings.app.platform.Platform
-import com.biblewordings.app.platform.WebPlatform
-import com.biblewordings.app.platform.jsHideLoader
 import com.biblewordings.app.ui.BibleWordingsApp
 
 /** The web app: the same screens as the phone app, drawn in the browser. */
@@ -15,6 +13,6 @@ fun main() {
     val platform = WebPlatform().also { Platform.services = it }
     ComposeViewport("app") {
         BibleWordingsApp(platform)
-        jsHideLoader()
+        androidx.compose.runtime.LaunchedEffect(Unit) { jsHideLoader() }
     }
 }

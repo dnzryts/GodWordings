@@ -3,6 +3,8 @@ name: Web app
 on:
   push:
     branches: [main, kmp]
+    # The web app is released on its own; it rebuilds when the web project or the shared screens change.
+    paths: ["web/**", "shared/**", "*.gradle.kts", "gradle.properties", "gradle/**", ".github/workflows/web.yml"]
   workflow_dispatch:
 
 permissions:
@@ -28,12 +30,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Build the web app (Kotlin/Wasm)
-        run: ./gradlew :shared:wasmJsBrowserDistribution --stacktrace
+        run: ./gradlew :web:wasmJsBrowserDistribution --stacktrace
 
       - name: Collect site
         run: |
           mkdir -p site
-          cp -r shared/build/dist/wasmJs/productionExecutable/. site/
+          cp -r web/build/dist/wasmJs/productionExecutable/. site/
           touch site/.nojekyll
           ls -la site | head -40
           du -sh site

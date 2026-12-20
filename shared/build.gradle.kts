@@ -20,15 +20,9 @@ kotlin {
             isStatic = true
         }
     }
-    // Web app (runs in the browser with WebAssembly).
+    // Shared code for the web app (the site itself is the separate :web project).
     @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
-    wasmJs {
-        outputModuleName.set("biblewordings")
-        browser {
-            commonWebpackConfig { outputFileName = "biblewordings.js" }
-        }
-        binaries.executable()
-    }
+    wasmJs { browser() }
 
     // Phones (and the desktop test runner) keep files and settings on disk; the web uses browser storage.
     @OptIn(org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi::class)

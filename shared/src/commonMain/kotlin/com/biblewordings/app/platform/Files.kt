@@ -15,6 +15,9 @@ object AppFiles {
 
     fun path(name: String): String = "$dir/$name"
 
+    /** Reads a file by its full path (e.g. one from [cachePath]). */
+    fun readPath(path: String): ByteArray? = runCatching { FileBackend.read(path) }.getOrNull()
+
     fun exists(name: String) = FileBackend.exists(path(name))
 
     fun read(name: String): String? = readBytes(name)?.decodeToString()

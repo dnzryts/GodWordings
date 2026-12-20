@@ -3,6 +3,8 @@ name: Build APK
 on:
   push:
     branches: [main, kmp]
+    # Each part ships on its own: web-only or push-service-only changes don't make a new phone release.
+    paths-ignore: ["web/**", "push-worker/**", ".github/workflows/web.yml", ".github/workflows/deploy-push.yml", "**/*.md"]
   workflow_dispatch:
 
 permissions:
