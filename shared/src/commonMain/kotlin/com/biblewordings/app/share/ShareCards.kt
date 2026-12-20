@@ -196,10 +196,18 @@ object ShareCards {
 
         // 3. Text colour from how bright the background is behind the verse.
         val behindText = img.brightness(90, textTop.toInt(), (W - 180).toInt(), (textBottom - textTop).toInt())
-        val darkText = background != null && behindText > 0.62f
-        val ink = if (darkText) Color(0xFF2A2018) else Color.White
+        val darkText = design.ink == "auto" && background != null && behindText > 0.62f
+        val gold = Color(0xFFF6C945)
+        val ink = when {
+            darkText -> Color(0xFF2A2018)
+            design.ink == "gold" -> gold
+            else -> Color.White
+        }
+        // Light letters get a thin dark outline so they stand out on any photo.
+        val outline = !darkText
         val glow = if (darkText) Shadow(Color.White.copy(alpha = 0.55f), Offset(0f, 0f), 14f)
-            else Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 3f), 14f)
+            else Shadow(Color.Black.copy(alpha = 0.75f), Offset(0f, 3f), 16f)
+        val weight = if (design.bold) FontWeight.Bold else FontWeight.Medium
 
         val lettering = when {
             tamil -> "tamil"
@@ -207,15 +215,15 @@ object ShareCards {
             else -> design.lettering
         }
         val verseStyle = when (lettering) {
-            "tamil" -> TextStyle(color = ink, textAlign = TextAlign.Center, shadow = glow, fontFamily = FontFamily.Default)
+            "tamil" -> TextStyle(color = ink, textAlign = TextAlign.Center, shadow = glow, fontFamily = FontFamily.Default, fontWeight = weight)
             "script" -> TextStyle(color = ink, textAlign = TextAlign.Center, shadow = glow, fontFamily = fonts?.script ?: FontFamily.Cursive)
             "elegant" -> TextStyle(color = ink, textAlign = TextAlign.Center, shadow = glow, fontFamily = fonts?.serifItalic ?: FontFamily.Serif,
-                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontWeight = FontWeight.Medium)
-            else -> TextStyle(color = ink, textAlign = TextAlign.Center, shadow = glow, fontFamily = FontFamily.Serif)
+                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontWeight = weight)
+            else -> TextStyle(color = ink, textAlign = TextAlign.Center, shadow = glow, fontFamily = FontFamily.Serif, fontWeight = weight)
         }
         val (start, min) = when (lettering) { "script" -> 92f to 44f; "elegant" -> 70f to 32f; "tamil" -> 50f to 24f; else -> 58f to 24f }
         val refText = when (lettering) { "script" -> "~ $ref ~"; "elegant" -> "—  $ref  —"; else -> "— $ref" }
-        val refL = tm.m(refText, TextStyle(color = ink.copy(alpha = 0.95f), fontSize = 36.sp, fontWeight = FontWeight.SemiBold, shadow = glow,
+        val refL = tm.m(refText, TextStyle(color = ink.copy(alpha = 0.95f), fontSize = 38.sp, fontWeight = FontWeight.Bold, shadow = glow,
             textAlign = TextAlign.Center, letterSpacing = 1.5.sp, fontFamily = if (tamil) FontFamily.Default else fonts?.serif ?: FontFamily.Serif), (W - 160).toInt())
         val quoted = if (lettering == "script") "\"$text\"" else "“$text”"
         val main = fit(tm, quoted, verseStyle, (W - 180).toInt(), (textBottom - textTop - 34 - refL.size.height).toInt(), start, min)
@@ -244,8 +252,14 @@ object ShareCards {
             }
             val block = main.size.height + 34 + refL.size.height
             val top = textTop + max(0f, (textBottom - textTop - block) / 2f)
-            centered(main, top)
-            centered(refL, top + main.size.height + 34)
+            fun outlined(r: TextLayoutResult, y: Float, width: Float) {
+                val at = Offset((W - r.size.width) / 2f, y)
+                if (outline) drawText(r, color = Color(0xE61C120A), topLeft = at,
+                    drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = width, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                drawText(r, topLeft = at)
+            }
+            outlined(main, top, if (lettering == "script") 7f else 6f)
+            outlined(refL, top + main.size.height + 34, 5f)
             if (pastor != null && photoSide != "none") when (frame) {
                 "circle" -> {
                     // A round portrait: the top-centre square of the photo (where faces usually are), with a white ring.

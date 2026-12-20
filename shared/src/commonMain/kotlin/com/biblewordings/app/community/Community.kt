@@ -70,6 +70,9 @@ data class CardDesign(
     val logo: String = "top", val photo: String = "right", val lettering: String = "elegant",
     /** How the pastor's photo sits on the card: "circle", "fade" (soft edges) or "cutout" (background removed). */
     val frame: String = "circle",
+    /** Verse text colour: "gold", "white" or "auto" (dark on bright photos, white on dark), and bold letters. */
+    val ink: String = "gold",
+    val bold: Boolean = true,
 )
 
 /** A pastor's request to switch on the paid features. */
@@ -251,7 +254,7 @@ class Community(val auth: FireAuth, private val db: FireStore, private val keys:
             "verses" to AppJson.encodeToString(ListSerializer(DayVerse.serializer()), info.verses.sortedBy { it.date }.takeLast(60)),
             "logoAt" to info.logoAt, "backgrounds" to info.backgrounds.take(12),
             "planId" to info.planId, "planStart" to info.planStart,
-            "pastorAt" to info.pastorAt, "cardLogo" to info.card.logo, "cardPhoto" to info.card.photo, "cardLettering" to info.card.lettering, "cardFrame" to info.card.frame,
+            "pastorAt" to info.pastorAt, "cardLogo" to info.card.logo, "cardPhoto" to info.card.photo, "cardLettering" to info.card.lettering, "cardFrame" to info.card.frame, "cardInk" to info.card.ink, "cardBold" to info.card.bold,
             "settingsAt" to Clock.System.now(),
         )))
     }
@@ -684,7 +687,7 @@ class Community(val auth: FireAuth, private val db: FireStore, private val keys:
             d.long("logoAt"), d.strings("backgrounds"), d.str("planId"), d.str("planStart"),
             d.long("pastorAt"),
             CardDesign(d.str("cardLogo").ifBlank { "top" }, d.str("cardPhoto").ifBlank { "right" }, d.str("cardLettering").ifBlank { "elegant" },
-                d.str("cardFrame").ifBlank { "circle" }),
+                d.str("cardFrame").ifBlank { "circle" }, d.str("cardInk").ifBlank { "gold" }, (d.fields["cardBold"] as? Boolean) ?: true),
         ))
     private fun activation(d: Doc) = ActivationRequest(
         d.id, d.str("churchName"), d.str("city"), d.str("uid"), d.str("name"), d.str("email"), d.str("contact"), d.str("note"), d.time("requestedAt"),

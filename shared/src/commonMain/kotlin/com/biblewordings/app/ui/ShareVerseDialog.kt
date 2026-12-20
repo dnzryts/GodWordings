@@ -171,8 +171,11 @@ internal fun rememberCardFonts(): ShareCards.CardFonts = ShareCards.CardFonts(
     script = androidx.compose.ui.text.font.FontFamily(org.jetbrains.compose.resources.Font(com.biblewordings.app.res.Res.font.greatvibes)),
     serif = androidx.compose.ui.text.font.FontFamily(
         org.jetbrains.compose.resources.Font(com.biblewordings.app.res.Res.font.cormorant, androidx.compose.ui.text.font.FontWeight.Normal),
-        org.jetbrains.compose.resources.Font(com.biblewordings.app.res.Res.font.cormorant, androidx.compose.ui.text.font.FontWeight.SemiBold)),
+        org.jetbrains.compose.resources.Font(com.biblewordings.app.res.Res.font.cormorant, androidx.compose.ui.text.font.FontWeight.SemiBold),
+        org.jetbrains.compose.resources.Font(com.biblewordings.app.res.Res.font.cormorant, androidx.compose.ui.text.font.FontWeight.Bold)),
     serifItalic = androidx.compose.ui.text.font.FontFamily(
         org.jetbrains.compose.resources.Font(com.biblewordings.app.res.Res.font.cormorant_italic, androidx.compose.ui.text.font.FontWeight.Medium,
+            androidx.compose.ui.text.font.FontStyle.Italic),
+        org.jetbrains.compose.resources.Font(com.biblewordings.app.res.Res.font.cormorant_italic, androidx.compose.ui.text.font.FontWeight.Bold,
             androidx.compose.ui.text.font.FontStyle.Italic)),
 )

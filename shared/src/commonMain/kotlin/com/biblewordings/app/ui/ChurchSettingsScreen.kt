@@ -322,6 +322,13 @@ internal fun ChurchSettingsOverlay(c: Community, mc: MyChurch, s: Settings, onCl
                         FilterChip(info.card.frame == "fade", { change(info.copy(card = info.card.copy(frame = "fade"))) }, label = { Text(tr("Soft fade", "மென்மையான ஓரம்")) })
                         FilterChip(info.card.frame == "cutout", { change(info.copy(card = info.card.copy(frame = "cutout"))) }, label = { Text(tr("Cut-out", "பின்னணி இல்லாமல்")) })
                     }
+                    Text(tr("Text colour", "எழுத்து நிறம்"), style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(info.card.ink == "gold", { change(info.copy(card = info.card.copy(ink = "gold"))) }, label = { Text(tr("Gold", "பொன்")) })
+                        FilterChip(info.card.ink == "white", { change(info.copy(card = info.card.copy(ink = "white"))) }, label = { Text(tr("White", "வெள்ளை")) })
+                        FilterChip(info.card.ink == "auto", { change(info.copy(card = info.card.copy(ink = "auto"))) }, label = { Text(tr("Auto", "தானியங்கி")) })
+                        FilterChip(info.card.bold, { change(info.copy(card = info.card.copy(bold = !info.card.bold))) }, label = { Text(tr("Bold", "தடித்த")) })
+                    }
                     Text(tr("Lettering", "எழுத்து வடிவம்"), style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(info.card.lettering == "script", { change(info.copy(card = info.card.copy(lettering = "script"))) }, label = { Text(tr("Handwritten", "கையெழுத்து")) })
