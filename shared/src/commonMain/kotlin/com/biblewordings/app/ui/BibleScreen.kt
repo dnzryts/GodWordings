@@ -10,6 +10,8 @@ import com.biblewordings.app.platform.Time
 
 import kotlinx.coroutines.flow.drop
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -287,17 +289,39 @@ private fun Reader(
     // Count a reading day for the streak after 20 seconds on a chapter.
     LaunchedEffect(pager.settledPage) {
         kotlinx.coroutines.delay(20_000)
-        state.markActive()
+        val (rb, rc) = pages[pager.settledPage]
+        Joy.chapter(rb, rc)
     }
 
     val (curBook, curChapter) = pages[pager.currentPage]
     val book = state.bible.book(curBook)
 
+    // Read-aloud: when a chapter ends, turn the page and keep reading.
+    val finished = ReadAloud.finished
+    LaunchedEffect(finished) {
+        val (fb, fc) = finished ?: return@LaunchedEffect
+        val next = state.bible.pageOf(fb, fc) + 1
+        if (next >= pages.size) { ReadAloud.stop(); return@LaunchedEffect }
+        pager.animateScrollToPage(next)
+        val (nb, nc) = pages[next]
+        val text = state.bible.chapter(s.bible, nb, nc)
+        ReadAloud.start(nb, nc, text, if (s.bible.lang == Lang.TA) "ta" else "en")
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { ReadAloud.stop() } }
+
     Box(Modifier.fillMaxSize().background(paper.bg)) {
         Column(Modifier.fillMaxSize()) {
             AnimatedVisibility(visible = !immersive || controls) {
                 ReaderToolbar(state, s, book.name(s.lang), curChapter, paper, immersive,
-                    onBooks, onChapters, onSearch, onImmersive, onPlans, onMarks)
+                    onBooks, onChapters, onSearch, onImmersive, onPlans, onMarks,
+                    listening = ReadAloud.playing,
+                    onListen = {
+                        if (ReadAloud.playing) ReadAloud.stop()
+                        else scope.launch {
+                            val text = state.bible.chapter(s.bible, curBook, curChapter)
+                            ReadAloud.start(curBook, curChapter, text, if (s.bible.lang == Lang.TA) "ta" else "en")
+                        }
+                    })
             }
             HorizontalPager(
                 state = pager,
@@ -345,7 +369,7 @@ private fun Reader(
 private fun ReaderToolbar(
     state: AppState, s: Settings, bookName: String, chapter: Int, paper: PaperTheme, immersive: Boolean,
     onBooks: () -> Unit, onChapters: () -> Unit, onSearch: () -> Unit, onImmersive: (Boolean) -> Unit,
-    onPlans: () -> Unit, onMarks: () -> Unit,
+    onPlans: () -> Unit, onMarks: () -> Unit, listening: Boolean = false, onListen: () -> Unit = {},
 ) {
     var menu by remember { mutableStateOf(false) }
     Column(Modifier.background(paper.bg)) {
@@ -363,6 +387,11 @@ private fun ReaderToolbar(
             }
             Spacer(Modifier.weight(1f))
             TranslationPicker(state, s, paper.text)
+            IconButton(onClick = onListen) {
+                Icon(if (listening) Icons.Filled.Stop else Icons.Filled.Headphones,
+                    if (listening) tr("Stop reading aloud", "வாசிப்பதை நிறுத்து") else tr("Listen", "கேளுங்கள்"),
+                    tint = if (listening) paper.accent else paper.text)
+            }
             IconButton(onClick = onSearch) { Icon(Icons.Filled.Search, tr("Search", "தேடு"), tint = paper.text) }
             if (!immersive) IconButton(onClick = { onImmersive(true) }) {
                 Icon(Icons.Filled.Fullscreen, tr("Reading mode", "வாசிப்பு முறை"), tint = paper.accent)
@@ -429,6 +458,8 @@ private fun ChapterPage(
     LaunchedEffect(verses != null, highlight) {
         if (verses != null && highlight > 0) listState.scrollToItem(highlight)
     }
+    val aloud = if (ReadAloud.isOn(bookN, chapter)) ReadAloud.verse else 0
+    LaunchedEffect(aloud) { if (aloud > 0 && verses != null) listState.animateScrollToItem(aloud, -120) }
     val serif = if (s.lang == Lang.EN) FontFamily.Serif else FontFamily.Default
     val fs = s.readerFontSp
 
@@ -447,7 +478,7 @@ private fun ChapterPage(
                 OutlinedTextField(draft, { draft = it }, Modifier.fillMaxWidth().height(160.dp),
                     placeholder = { Text(tr("What is God saying to you in this verse?", "இந்த வசனத்தின் மூலம் தேவன் உங்களுக்குச் சொல்வது என்ன?")) })
             },
-            confirmButton = { TextButton(onClick = { state.setVerseNote(bookN, chapter, n, draft); noteFor = 0; selected = 0 }) { Text(tr("Save", "சேமி")) } },
+            confirmButton = { TextButton(onClick = { state.setVerseNote(bookN, chapter, n, draft); if (draft.isNotBlank()) Joy.mark(com.biblewordings.app.data.Step.REFLECT); noteFor = 0; selected = 0 }) { Text(tr("Save", "சேமி")) } },
             dismissButton = { TextButton(onClick = { noteFor = 0 }) { Text(tr("Cancel", "ரத்து")) } },
         )
     }
@@ -469,6 +500,7 @@ private fun ChapterPage(
             val mark = marks[Mark.keyOf(bookN, chapter, n)]
             val bg = when {
                 isSel -> paper.selected
+                ReadAloud.isOn(bookN, chapter) && ReadAloud.verse == n -> paper.accent.copy(alpha = 0.16f)
                 mark != null && mark.color > 0 -> HIGHLIGHTS[mark.color - 1].copy(alpha = if (paperIndex(s) == 2) 0.28f else 0.42f)
                 highlight == n -> paper.mark
                 else -> Color.Transparent
@@ -507,7 +539,7 @@ private fun ChapterPage(
                         onColor = { c -> state.setColor(bookN, chapter, n, c) },
                         onBookmark = { state.toggleBookmark(bookN, chapter, n) },
                         onNote = { noteFor = n },
-                        onShare = { shareText("“$text”\n— $ref (${s.bible.short})\n\n📖 Bible Wordings"); selected = 0 },
+                        onShare = { shareText("“$text”\n— $ref (${s.bible.short})\n\n📖 Bible Wordings"); Joy.mark(com.biblewordings.app.data.Step.SHARE); selected = 0 },
                         onImage = {
                             selected = 0
                             // Same share card as Today: church logo/name and backgrounds, Instagram / WhatsApp.

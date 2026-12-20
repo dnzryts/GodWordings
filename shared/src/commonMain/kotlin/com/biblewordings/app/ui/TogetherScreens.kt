@@ -85,7 +85,7 @@ internal fun TogetherPage(c: Community, mc: MyChurch, s: Settings, onBibleAt: (I
         items(requests.orEmpty(), key = { "w" + it.id }) { r ->
             PrayerWallCard(c, cid, r, s.lang, prayed = r.id in prayedNow, mine = r.uid == c.uid) {
                 prayedNow = prayedNow + r.id
-                scope.launch { runCatching { c.prayFor(cid, r.id) }.onFailure { error = it }; reload++ }
+                scope.launch { runCatching { c.prayFor(cid, r.id) }.onFailure { error = it }.onSuccess { Joy.mark(com.biblewordings.app.data.Step.PRAY) }; reload++ }
             }
         }
 
@@ -298,7 +298,7 @@ internal fun DayVerseCard(c: Community, mc: MyChurch, s: Settings) {
                     placeholder = { Text(tr("What does this verse say to you?", "இந்த வசனம் உங்களுக்கு என்ன சொல்கிறது?")) }, maxLines = 4)
                 IconButton(enabled = draft.isNotBlank(), onClick = {
                     val t = draft; draft = ""
-                    scope.launch { runCatching { c.reflect(cid, date, t, amen = true) }; reload++ }
+                    scope.launch { runCatching { c.reflect(cid, date, t, amen = true) }.onSuccess { Joy.mark(com.biblewordings.app.data.Step.REFLECT) }; reload++ }
                 }) { Icon(Icons.AutoMirrored.Filled.Send, tr("Send", "அனுப்பு")) }
             }
         }

@@ -89,6 +89,7 @@ fun ShareVerseDialog(text: String, ref: String, tamil: Boolean, scene: Scene, ch
                 )
                 val caption = "“$text” — $ref" + (if (brand && church != null) "\n\n${church.name}" else "")
                 if (target == null) platform.shareFile(path, "image/png", caption) else platform.shareFileTo(path, "image/png", caption, target)
+                Joy.mark(com.biblewordings.app.data.Step.SHARE)
             }
             working = false
             onDismiss()

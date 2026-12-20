@@ -1,0 +1,265 @@
+package com.biblewordings.app.ui
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.biblewordings.app.platform.AppFiles
+import com.biblewordings.app.data.Lang
+import com.biblewordings.app.data.Step
+import com.biblewordings.app.data.resBytes
+import com.biblewordings.app.platform.LocalPlatform
+import com.biblewordings.app.platform.Platform
+import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.sin
+
+/** Bundled sounds copied once to app storage so the phone's player can open them. */
+object Sounds {
+    suspend fun path(name: String): String? = runCatching {
+        val file = "audio/$name"
+        if (!AppFiles.exists(file)) AppFiles.writeBytes(file, resBytes("audio/$name"))
+        AppFiles.path(file).toString()
+    }.getOrNull()
+}
+
+/**
+ * Reads a chapter aloud, verse by verse, so the reader can follow the highlighted verse.
+ * When a chapter ends, [finished] tells the reader to turn the page and carry on.
+ */
+object ReadAloud {
+    var book by mutableIntStateOf(0); private set
+    var chapter by mutableIntStateOf(0); private set
+    var verse by mutableIntStateOf(0); private set
+    var playing by mutableStateOf(false); private set
+    var noVoice by mutableStateOf<String?>(null)
+    var finished by mutableStateOf<Pair<Int, Int>?>(null); private set
+
+    private var verses: List<String> = emptyList()
+    private var lang = "en"
+    private var session = 0
+
+    fun isOn(b: Int, c: Int) = playing && b == book && c == chapter
+
+    fun start(b: Int, c: Int, text: List<String>, language: String, from: Int = 1) {
+        session++
+        book = b; chapter = c; verses = text; lang = language; verse = from.coerceAtLeast(1)
+        finished = null; playing = true
+        Platform.services.keepScreenOn(true)
+        speakCurrent(session)
+    }
+
+    private fun speakCurrent(s: Int) {
+        if (s != session || !playing) return
+        while (verse <= verses.size && verses[verse - 1].isBlank()) verse++
+        if (verse > verses.size) {
+            Joy.chapter(book, chapter)
+            finished = book to chapter
+            return
+        }
+        Platform.services.speak(verses[verse - 1], lang) { ok ->
+            if (s != session || !playing) return@speak
+            if (!ok) { noVoice = lang; stop(); return@speak }
+            verse++
+            speakCurrent(s)
+        }
+    }
+
+    fun stop() {
+        session++
+        playing = false; finished = null
+        Platform.services.stopSpeaking()
+        Platform.services.keepScreenOn(false)
+    }
+}
+
+/** Shown when the phone has no voice for the language (usually Tamil). */
+@Composable
+fun NoVoiceDialog() {
+    val l = ReadAloud.noVoice ?: return
+    val platform = LocalPlatform.current
+    AlertDialog(
+        onDismissRequest = { ReadAloud.noVoice = null },
+        title = { Text(if (l == "ta") tr("Tamil voice needed", "தமிழ் குரல் தேவை") else tr("Voice needed", "குரல் தேவை")) },
+        text = {
+            Text(tr("Your phone has no reading voice for this language yet. Open Text-to-speech settings → Speech Services by Google → Install voice data, and add " +
+                if (l == "ta") "Tamil (India)." else "English.",
+                "இந்த மொழிக்கான வாசிக்கும் குரல் உங்கள் போனில் இல்லை. Text-to-speech அமைப்புகள் → Speech Services by Google → Install voice data என்பதில் " +
+                    if (l == "ta") "தமிழ் (இந்தியா) சேர்க்கவும்." else "ஆங்கிலம் சேர்க்கவும்."))
+        },
+        confirmButton = { TextButton(onClick = { ReadAloud.noVoice = null; platform.openVoiceSettings() }) { Text(tr("Open settings", "அமைப்புகளைத் திற")) } },
+        dismissButton = { TextButton(onClick = { ReadAloud.noVoice = null }) { Text(tr("Later", "பிறகு")) } },
+    )
+}
+
+// ---------------------------------------------------------------- Quiet prayer time
+
+/** Card on the Pray tab that opens the breathing prayer timer. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun QuietPrayerCard(onStart: (minutes: Int, music: Boolean) -> Unit) {
+    var minutes by rememberSaveable { mutableIntStateOf(5) }
+    var music by rememberSaveable { mutableStateOf(true) }
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+    ) {
+        Box(Modifier.background(Brush.linearGradient(listOf(Color(0xFF1E2A4A), Color(0xFF3B2F5C), Color(0xFF6A4A6E))))) {
+            Column(Modifier.padding(18.dp)) {
+                Text("🕯️ " + tr("Quiet time with God", "தேவனோடு அமைதியான நேரம்"), color = Color.White,
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(tr("Breathe slowly, be still and pray. Soft music, a gentle bell at the end.",
+                    "மெதுவாக மூச்சுவிட்டு, அமைதியாக ஜெபியுங்கள். மென்மையான இசை, முடிவில் மணியோசை."),
+                    color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(10.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(2, 5, 10, 15).forEach { m ->
+                        FilterChip(minutes == m, { minutes = m }, { Text(trf("{0} min", "{0} நிமி", m)) },
+                            colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                                labelColor = Color.White, selectedContainerColor = Color(0xFFFFD86B), selectedLabelColor = Color(0xFF2A1F00)))
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("🎵 " + tr("Soft music", "மென்மையான இசை"), color = Color.White, modifier = Modifier.weight(1f))
+                    Switch(music, { music = it })
+                }
+                Spacer(Modifier.height(6.dp))
+                Button(onClick = { onStart(minutes, music) },
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD86B), contentColor = Color(0xFF2A1F00))) {
+                    Text(tr("Begin", "தொடங்கு"), fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+/** Full-screen breathing timer: a glowing circle that grows as you breathe in and settles as you breathe out. */
+@Composable
+fun QuietPrayerScreen(minutes: Int, music: Boolean, verse: String, lang: Lang, onClose: () -> Unit) {
+    val platform = LocalPlatform.current
+    var left by remember { mutableIntStateOf(minutes * 60) }
+    var done by remember { mutableStateOf(false) }
+    platform.BackHandler(true) { onClose() }
+    DisposableEffect(Unit) {
+        platform.keepScreenOn(true)
+        onDispose { platform.keepScreenOn(false); platform.stopSound("music") }
+    }
+    LaunchedEffect(music) {
+        if (music) Sounds.path("ambient.ogg")?.let { platform.playSound(it, "music", loop = true, volume = 0.55f) }
+        else platform.stopSound("music")
+    }
+    LaunchedEffect(Unit) {
+        while (left > 0) { delay(1000); left-- }
+        done = true
+        platform.stopSound("music")
+        Sounds.path("bell.ogg")?.let { platform.playSound(it, "bell", loop = false) }
+        Joy.mark(Step.PRAY)
+    }
+    // 4 s in, 2 s hold, 6 s out
+    val breath = rememberInfiniteTransition()
+    val b by breath.animateFloat(0f, 0f, infiniteRepeatable(keyframes {
+        durationMillis = 12000
+        0f at 0 using FastOutSlowInEasing
+        1f at 4000
+        1f at 6000 using FastOutSlowInEasing
+        0f at 12000
+    }))
+    val phase = breath.animateFloat(0f, 1f, infiniteRepeatable(tween(12000, easing = LinearEasing), RepeatMode.Restart))
+    val swirl = rememberInfiniteTransition().animateFloat(0f, 360f, infiniteRepeatable(tween(40000, easing = LinearEasing)))
+    val cue = when {
+        done -> tr("Amen 🙏", "ஆமென் 🙏")
+        phase.value < 4f / 12 -> tr("Breathe in…", "மூச்சை உள்ளிழுங்கள்…")
+        phase.value < 6f / 12 -> tr("Be still…", "அமைதியாக இருங்கள்…")
+        else -> tr("Breathe out… pray", "மூச்சை விடுங்கள்… ஜெபியுங்கள்")
+    }
+    Box(
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0E1530), Color(0xFF241A3D), Color(0xFF3A2440)))),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val c = Offset(size.width / 2, size.height * 0.42f)
+            val base = size.minDimension * 0.18f
+            val r = base * (1f + 0.55f * b)
+            drawCircle(Brush.radialGradient(listOf(Color(0x66FFD86B), Color(0x22FFB86B), Color.Transparent), c, r * 2.2f), r * 2.2f, c)
+            for (i in 0 until 3) {
+                val rr = r * (1.15f + i * 0.22f)
+                drawCircle(Color(0xFFFFE6A8).copy(alpha = 0.18f - i * 0.05f), rr, c, style = Stroke(1.5.dp.toPx()))
+            }
+            drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF3D0), Color(0xFFFFD86B), Color(0xFFE8A33D)), c, r), r, c)
+            // little lights orbiting
+            for (i in 0 until 12) {
+                val a = (swirl.value + i * 30f) * PI.toFloat() / 180f
+                val rr = r * 1.6f + 10f * sin(a * 3)
+                drawCircle(Color.White.copy(alpha = 0.5f), 2.dp.toPx(), Offset(c.x + rr * kotlin.math.cos(a), c.y + rr * sin(a)))
+            }
+        }
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth()) {
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onClose) { Text(if (done) tr("Close", "மூடு") else tr("End", "முடி"), color = Color.White) }
+            }
+            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(220.dp))
+            Text(cue, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Light)
+            Spacer(Modifier.height(10.dp))
+            Text(if (done) tr("Your quiet time is complete.", "உங்கள் அமைதி நேரம் முடிந்தது.") else "${left / 60}:${(left % 60).toString().padStart(2, '0')}",
+                color = Color.White.copy(alpha = 0.75f), fontSize = 18.sp)
+            Spacer(Modifier.weight(1f))
+            if (verse.isNotBlank()) Text(verse, color = Color(0xFFFFE6A8), textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 8.dp))
+            Spacer(Modifier.height(16.dp))
+            if (done) OutlinedButton(onClick = onClose) { Text(tr("Amen", "ஆமென்"), color = Color.White) }
+        }
+    }
+}

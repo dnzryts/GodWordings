@@ -1,5 +1,7 @@
 package com.biblewordings.app.ui
 
+import androidx.compose.foundation.layout.Box
+
 import com.biblewordings.app.platform.LocalPlatform
 import com.biblewordings.app.platform.Platform
 import com.biblewordings.app.platform.Time
@@ -49,12 +51,14 @@ import com.biblewordings.app.data.Settings
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun PrayScreen(state: AppState, s: Settings, onChurch: () -> Unit = {}) {
+fun PrayScreen(state: AppState, s: Settings, onQuiet: (Int, Boolean) -> Unit = { _, _ -> }, onChurch: () -> Unit = {}) {
     val platform = LocalPlatform.current
     var pickTime by remember { mutableStateOf(false) }
     if (pickTime) TimePickDialog(6, 0, onPicked = { h, m -> pickTime = false; state.addPrayerTime(Time.hm(h, m)) }, onDismiss = { pickTime = false })
     val lang = s.lang
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Box(Modifier.enterUp(0)) { QuietPrayerCard(onQuiet) }
+        Spacer(Modifier.height(20.dp))
 
         // ---- Prayer times ----
         SectionTitle("⏰ " + tr("My prayer times", "என் ஜெப நேரங்கள்"))
@@ -103,7 +107,7 @@ fun PrayScreen(state: AppState, s: Settings, onChurch: () -> Unit = {}) {
         // ---- Guided prayer ----
         Spacer(Modifier.height(20.dp))
         SectionTitle("🙏 " + tr("Guided prayer (A.C.T.S.)", "வழிகாட்டும் ஜெபம் (A.C.T.S.)"))
-        GuidedPrayer(lang, s.profile.pastor) { state.markActive() }
+        GuidedPrayer(lang, s.profile.pastor) { Joy.mark(com.biblewordings.app.data.Step.PRAY) }
 
         // ---- Lord's prayer ----
         Spacer(Modifier.height(20.dp))

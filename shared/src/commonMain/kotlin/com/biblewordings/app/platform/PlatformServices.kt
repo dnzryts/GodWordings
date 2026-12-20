@@ -86,6 +86,21 @@ interface PlatformServices {
         versePicker: @Composable (onPick: (ref: String, text: String) -> Unit, onDismiss: () -> Unit) -> Unit,
     )
 
+    // Audio
+    /**
+     * Reads [text] aloud in [lang] ("en" / "ta"). [onDone] runs when it finishes (true) or
+     * could not speak, e.g. no voice for that language (false).
+     */
+    fun speak(text: String, lang: String, onDone: (Boolean) -> Unit) = onDone(false)
+    fun stopSpeaking() {}
+    /** Opens the phone's text-to-speech settings (to install a Tamil voice). */
+    fun openVoiceSettings() {}
+    /** Plays an audio file from app storage; [loop] for background music. Replaces any sound playing on [channel]. */
+    fun playSound(path: String, channel: String, loop: Boolean, volume: Float = 1f) {}
+    fun stopSound(channel: String) {}
+    /** Keeps the screen awake (prayer timer, read-aloud). */
+    fun keepScreenOn(on: Boolean) {}
+
     /** Turns background checks for church news on or off. */
     fun syncCommunityChecks(enabled: Boolean) {}
 

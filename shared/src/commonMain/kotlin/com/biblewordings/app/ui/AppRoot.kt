@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Church
 import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -61,6 +62,7 @@ private const val SUB_NONE = 0
 private const val SUB_VERSES = 1
 private const val SUB_LEARN = 2
 private const val SUB_CHURCH = 3
+private const val SUB_JOURNEY = 4
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -82,8 +84,18 @@ fun AppRoot(initialTab: Int) {
     var editing by remember { mutableStateOf<Note?>(null) }
     var bibleTarget by remember { mutableStateOf<BibleTarget?>(null) }
     var readingMode by rememberSaveable { mutableStateOf(false) }
+    var quiet by remember { mutableStateOf<Pair<Int, Boolean>?>(null) }
 
+    Box(Modifier.fillMaxSize()) {
     CompositionLocalProvider(LocalLang provides settings.lang) {
+        NoVoiceDialog()
+        quiet?.let { (m, music) ->
+            val v by androidx.compose.runtime.produceState("", settings.lang) {
+                value = runCatching { com.biblewordings.app.data.DailyVerses.verse(settings).let { "“${it.text(settings.lang)}”\n— ${it.ref(settings.lang)}" } }.getOrDefault("")
+            }
+            QuietPrayerScreen(m, music, v, settings.lang) { quiet = null }
+            return@CompositionLocalProvider
+        }
         // ---- full-screen pages on top of the tabs ----
         when {
             showProfile -> { ProfileScreen(state, settings) { showProfile = false }; return@CompositionLocalProvider }
@@ -109,6 +121,12 @@ fun AppRoot(initialTab: Int) {
             sub == SUB_CHURCH -> {
                 SubPage(tr("Church timings", "ஆலய நேரங்கள்"), { sub = SUB_NONE }) {
                     ChurchScreen(state, settings)
+                }
+                return@CompositionLocalProvider
+            }
+            sub == SUB_JOURNEY -> {
+                SubPage(tr("My journey", "என் பயணம்"), { sub = SUB_NONE }) {
+                    JourneyScreen(state, settings)
                 }
                 return@CompositionLocalProvider
             }
@@ -167,7 +185,17 @@ fun AppRoot(initialTab: Int) {
             },
         ) { pad ->
             Box(Modifier.padding(if (fullScreen) androidx.compose.foundation.layout.PaddingValues(0.dp) else pad).fillMaxSize()) {
-                when (tab) {
+                androidx.compose.animation.AnimatedContent(
+                    targetState = tab,
+                    transitionSpec = {
+                        val dir = if (targetState > initialState) 1 else -1
+                        (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(260)) +
+                            androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(300)) { it / 12 * dir }) togetherWith
+                            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160))
+                    },
+                    label = "tabs",
+                ) { shown ->
+                when (shown) {
                     Tabs.TODAY -> TodayScreen(state, settings,
                         onLearn = { learnVerseId = null; sub = SUB_LEARN },
                         onPray = { tab = Tabs.PRAY },
@@ -179,13 +207,15 @@ fun AppRoot(initialTab: Int) {
                         onMarks = { bibleTarget = BibleTarget(0, 0, 0, PAGE_MARKS); tab = Tabs.BIBLE },
                         onChurch = { sub = SUB_CHURCH },
                         onVideo = { openVideoId = it },
-                        onVideos = { tab = Tabs.SERMONS })
+                        onVideos = { tab = Tabs.SERMONS },
+                        onJourney = { sub = SUB_JOURNEY })
                     Tabs.BIBLE -> BibleScreen(state, settings, bibleTarget, { bibleTarget = null },
                         immersive = readingMode, onImmersive = { readingMode = it })
                     Tabs.STORIES -> StoriesScreen(state, settings) { openStoryId = it }
-                    Tabs.PRAY -> PrayScreen(state, settings) { sub = SUB_CHURCH }
+                    Tabs.PRAY -> PrayScreen(state, settings, onQuiet = { m, music -> quiet = m to music }) { sub = SUB_CHURCH }
                     Tabs.SERMONS -> ChurchTabScreen(state, settings, onOpenVideo = { openVideoId = it }, onEditNote = { editing = it },
                         onBibleAt = { b, c -> bibleTarget = BibleTarget(b, c, 0); tab = Tabs.BIBLE })
+                }
                 }
             }
         }
@@ -204,6 +234,8 @@ fun AppRoot(initialTab: Int) {
                         )
                     })
         }
+    }
+    CelebrationOverlay(settings.lang)
     }
 }
 

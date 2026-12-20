@@ -62,7 +62,7 @@ fun TodayScreen(
     state: AppState, s: Settings,
     onLearn: () -> Unit, onPray: () -> Unit, onVerses: () -> Unit, onStory: (Int) -> Unit,
     onBible: () -> Unit, onBibleAt: (Int, Int) -> Unit, onPlans: () -> Unit, onMarks: () -> Unit,
-    onChurch: () -> Unit, onVideo: (String) -> Unit, onVideos: () -> Unit,
+    onChurch: () -> Unit, onVideo: (String) -> Unit, onVideos: () -> Unit, onJourney: () -> Unit = {},
 ) {
     val platform = LocalPlatform.current
     val scope = rememberCoroutineScope()
@@ -81,24 +81,29 @@ fun TodayScreen(
     val date = Time.longDate(Time.today(), s.lang)
     val tm = rememberTextMeasurer()
 
+    var sharing by remember { mutableStateOf<Pair<PendingShare.Verse, com.biblewordings.app.data.Scene>?>(null) }
+    sharing?.let { (v, sc) -> ShareVerseDialog(v.text, v.ref, v.tamil, sc) { sharing = null } }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(date, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                Text(greet + (name?.let { ", $it" } ?: "") + " 🙏",
-                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            }
-            val streak = progress.streak
-            if (streak > 0) {
-                Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(50)) {
-                    Text("🔥 " + trf(if (streak == 1) "{0} day" else "{0} days", "{0} நாள்", streak),
-                        Modifier.padding(horizontal = 12.dp, vertical = 6.dp), fontWeight = FontWeight.SemiBold)
+        var reflecting by remember { mutableStateOf<Verse?>(null) }
+        SkyHeader(date, greet + (name?.let { ", $it" } ?: ""), progress.streak, progress,
+            onStep = { st ->
+                val r0 = state.daily.refFor()
+                when (st) {
+                    com.biblewordings.app.data.Step.READ -> onBibleAt(r0.book, r0.chapter)
+                    com.biblewordings.app.data.Step.PRAY -> onPray()
+                    com.biblewordings.app.data.Step.REFLECT -> scope.launch { reflecting = DailyVerses.verse(s) }
+                    com.biblewordings.app.data.Step.SHARE -> scope.launch {
+                        val v = DailyVerses.verse(s)
+                        sharing = PendingShare.Verse(v.text(s.lang), v.ref(s.lang), s.lang == Lang.TA) to topic.scene
+                    }
                 }
-            }
-        }
-        if (progress.streak == 0) {
-            Text(tr("Read a chapter or pray today to start a streak.", "இன்று ஒரு அதிகாரம் வாசித்து அல்லது ஜெபித்து தொடர்ச்சியைத் தொடங்குங்கள்."),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            },
+            onJourney = onJourney)
+        reflecting?.let { v ->
+            val r0 = state.daily.refFor()
+            ReflectDialog(v.ref(s.lang), v.text(s.lang), state.marks.get(r0.book, r0.chapter, r0.v1).note,
+                onSave = { txt -> state.setVerseNote(r0.book, r0.chapter, r0.v1, txt); Joy.mark(com.biblewordings.app.data.Step.REFLECT); reflecting = null },
+                onDismiss = { reflecting = null })
         }
         Spacer(Modifier.height(16.dp))
 
@@ -109,8 +114,6 @@ fun TodayScreen(
         suspend fun verseAt(page: Int): Verse =
             loaded[page] ?: DailyVerses.verse(s, dateAt(page)).also { loaded[page] = it }
         val copied = tr("Verse copied", "வசனம் நகலெடுக்கப்பட்டது")
-        var sharing by remember { mutableStateOf<Pair<PendingShare.Verse, com.biblewordings.app.data.Scene>?>(null) }
-        sharing?.let { (v, sc) -> ShareVerseDialog(v.text, v.ref, v.tamil, sc) { sharing = null } }
         val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
         DailyVerseDeck(
             days = 7, lang = s.lang, second = s.second, showBoth = s.showBoth, minHeight = 420.dp,
@@ -149,7 +152,7 @@ fun TodayScreen(
             },
         )
         Spacer(Modifier.height(16.dp))
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+        Card(Modifier.enterUp(2), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
             Column(Modifier.padding(16.dp)) {
                 Text("✨ " + tr("Thought for today", "இன்றைய சிந்தனை"), fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(6.dp))
@@ -161,7 +164,7 @@ fun TodayScreen(
         val services by state.church.services.collectAsState()
         val next = services.mapNotNull { sv -> sv.nextAt()?.let { sv to it } }.minByOrNull { it.second }?.first
         Spacer(Modifier.height(16.dp))
-        Card(Modifier.fillMaxWidth().clickable { onChurch() }) {
+        Card(Modifier.fillMaxWidth().enterUp(3).bouncyClick { onChurch() }) {
             Row(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("⛪ " + tr("Next church service", "அடுத்த ஆராதனை"), style = MaterialTheme.typography.labelLarge,
@@ -186,7 +189,7 @@ fun TodayScreen(
         val channels by state.videos.channels.collectAsState()
         val latest = videos.firstOrNull()
         Spacer(Modifier.height(16.dp))
-        Card(Modifier.fillMaxWidth().clickable { if (latest != null) onVideo(latest.id) else onVideos() }) {
+        Card(Modifier.fillMaxWidth().enterUp(4).bouncyClick { if (latest != null) onVideo(latest.id) else onVideos() }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (latest != null) {
                     coil3.compose.AsyncImage(latest.thumb, null, Modifier.size(width = 128.dp, height = 72.dp),
@@ -272,7 +275,7 @@ fun TodayScreen(
         Spacer(Modifier.height(20.dp))
         Text("📜 " + tr("Bible story of the day", "இன்றைய வேதாகமக் கதை"), fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(8.dp))
-        Card(Modifier.fillMaxWidth().clickable { onStory(story.id) }) {
+        Card(Modifier.fillMaxWidth().enterUp(5).bouncyClick { onStory(story.id) }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AssetImage("stories/img/" + story.image, story.title(s.lang), Modifier.size(width = 96.dp, height = 120.dp))
                 Column(Modifier.padding(12.dp).weight(1f)) {

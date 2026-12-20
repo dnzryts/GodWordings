@@ -356,6 +356,90 @@ class AndroidPlatform(private val app: Context) : PlatformServices {
 
     override fun exitApp() { activity?.finish() }
 
+    // ---- Audio: read aloud + soft music ----
+    private var tts: android.speech.tts.TextToSpeech? = null
+    private var ttsReady = false
+    private val ttsQueue = mutableListOf<() -> Unit>()
+    private val ttsDone = java.util.concurrent.ConcurrentHashMap<String, (Boolean) -> Unit>()
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+
+    private fun withTts(block: () -> Unit) {
+        if (ttsReady) { block(); return }
+        ttsQueue += block
+        if (tts != null) return
+        tts = android.speech.tts.TextToSpeech(app) { status ->
+            main.post {
+                if (status != android.speech.tts.TextToSpeech.SUCCESS) { tts = null; ttsQueue.clear(); return@post }
+                ttsReady = true
+                tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                    override fun onStart(id: String?) {}
+                    override fun onDone(id: String?) { id?.let { ttsDone.remove(it) }?.let { cb -> main.post { cb(true) } } }
+                    @Deprecated("old API") override fun onError(id: String?) { id?.let { ttsDone.remove(it) }?.let { cb -> main.post { cb(false) } } }
+                    override fun onStop(id: String?, interrupted: Boolean) { id?.let { ttsDone.remove(it) } }
+                })
+                ttsQueue.toList().also { ttsQueue.clear() }.forEach { it() }
+            }
+        }
+    }
+
+    override fun speak(text: String, lang: String, onDone: (Boolean) -> Unit) {
+        withTts {
+            val t = tts ?: return@withTts onDone(false)
+            val locale = if (lang == "ta") java.util.Locale("ta", "IN") else java.util.Locale.getDefault().takeIf { it.language == "en" } ?: java.util.Locale.US
+            val ok = t.setLanguage(locale)
+            if (ok == android.speech.tts.TextToSpeech.LANG_MISSING_DATA || ok == android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED) {
+                onDone(false); return@withTts
+            }
+            t.setSpeechRate(if (lang == "ta") 0.9f else 0.95f)
+            val id = "u" + System.nanoTime()
+            ttsDone[id] = onDone
+            t.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, id)
+        }
+        if (tts == null && !ttsReady && ttsQueue.isEmpty()) onDone(false)
+    }
+
+    override fun stopSpeaking() { ttsDone.clear(); tts?.stop() }
+
+    override fun openVoiceSettings() {
+        runCatching { app.startActivity(Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { runCatching { app.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+    }
+
+    private val players = mutableMapOf<String, android.media.MediaPlayer>()
+
+    override fun playSound(path: String, channel: String, loop: Boolean, volume: Float) {
+        main.post {
+            stopSoundNow(channel)
+            runCatching {
+                val p = android.media.MediaPlayer()
+                p.setAudioAttributes(android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                p.setDataSource(path)
+                p.isLooping = loop
+                p.setVolume(volume, volume)
+                p.setOnCompletionListener { if (!loop) { it.release(); if (players[channel] === it) players.remove(channel) } }
+                p.prepare()
+                p.start()
+                players[channel] = p
+            }
+        }
+    }
+
+    private fun stopSoundNow(channel: String) {
+        players.remove(channel)?.let { runCatching { it.stop() }; it.release() }
+    }
+
+    override fun stopSound(channel: String) { main.post { stopSoundNow(channel) } }
+
+    override fun keepScreenOn(on: Boolean) {
+        val w = activity?.window ?: return
+        main.post {
+            if (on) w.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
     override fun requestCallPermissions(video: Boolean, onResult: (Boolean) -> Unit) {
         val need = buildList {
             add(Manifest.permission.RECORD_AUDIO)
