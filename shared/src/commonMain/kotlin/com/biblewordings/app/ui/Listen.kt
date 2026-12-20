@@ -98,9 +98,9 @@ object ReadAloud {
     private val voiceCache = mutableMapOf<String, List<com.biblewordings.app.platform.VoiceInfo>>()
 
     val speeds = listOf(0.75f, 1f, 1.25f, 1.5f)
-    fun nextSpeed() { setRate(speeds[(speeds.indexOf(rate).takeIf { it >= 0 } ?: 1).let { (it + 1) % speeds.size }]) }
-    fun setRate(r: Float) { prefs = prefs.copy(rate = r); restartVerse() }
-    fun setGender(g: String) { prefs = prefs.copy(gender = g, voiceEn = "", voiceTa = ""); restartVerse() }
+    fun nextSpeed() { changeRate(speeds[(speeds.indexOf(rate).takeIf { it >= 0 } ?: 1).let { (it + 1) % speeds.size }]) }
+    fun changeRate(r: Float) { prefs = prefs.copy(rate = r); restartVerse() }
+    fun changeGender(g: String) { prefs = prefs.copy(gender = g, voiceEn = "", voiceTa = ""); restartVerse() }
     fun chosenVoice(l: String) = if (l == "ta") prefs.voiceTa else prefs.voiceEn
     fun setVoice(l: String, v: com.biblewordings.app.platform.VoiceInfo) {
         prefs = if (l == "ta") prefs.copy(voiceTa = v.id, gender = v.gender ?: prefs.gender) else prefs.copy(voiceEn = v.id, gender = v.gender ?: prefs.gender)
@@ -339,7 +339,7 @@ fun ListenBar(lang: String, bg: Color, ink: Color, accent: Color) {
             TextButton(onClick = { ReadAloud.nextSpeed() }) {
                 Text((if (r == r.toInt().toFloat()) "${r.toInt()}" else "$r") + "×", color = ink, fontWeight = FontWeight.Bold)
             }
-            TextButton(onClick = { ReadAloud.setGender(if (ReadAloud.gender == "m") "f" else "m") }) {
+            TextButton(onClick = { ReadAloud.changeGender(if (ReadAloud.gender == "m") "f" else "m") }) {
                 Text(if (ReadAloud.gender == "m") "♂ " + tr("Male", "ஆண்") else "♀ " + tr("Female", "பெண்"), color = ink)
             }
             androidx.compose.material3.IconButton(onClick = { pick = true }) {
@@ -362,14 +362,14 @@ fun VoicePicker(lang: String, onDismiss: () -> Unit) {
                 Text(tr("Speed", "வேகம்"), style = MaterialTheme.typography.labelLarge)
                 FlowRowCompat {
                     ReadAloud.speeds.forEach { sp ->
-                        FilterChip(ReadAloud.rate == sp, { ReadAloud.setRate(sp) }, { Text("$sp×".replace(".0×", "×")) })
+                        FilterChip(ReadAloud.rate == sp, { ReadAloud.changeRate(sp) }, { Text("$sp×".replace(".0×", "×")) })
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(tr("Voice", "குரல்"), style = MaterialTheme.typography.labelLarge)
                 FlowRowCompat {
-                    FilterChip(ReadAloud.gender == "f" && ReadAloud.chosenVoice(lang).isBlank(), { ReadAloud.setGender("f") }, { Text("♀ " + tr("Female", "பெண்")) })
-                    FilterChip(ReadAloud.gender == "m" && ReadAloud.chosenVoice(lang).isBlank(), { ReadAloud.setGender("m") }, { Text("♂ " + tr("Male", "ஆண்")) })
+                    FilterChip(ReadAloud.gender == "f" && ReadAloud.chosenVoice(lang).isBlank(), { ReadAloud.changeGender("f") }, { Text("♀ " + tr("Female", "பெண்")) })
+                    FilterChip(ReadAloud.gender == "m" && ReadAloud.chosenVoice(lang).isBlank(), { ReadAloud.changeGender("m") }, { Text("♂ " + tr("Male", "ஆண்")) })
                 }
                 val l = list
                 when {
