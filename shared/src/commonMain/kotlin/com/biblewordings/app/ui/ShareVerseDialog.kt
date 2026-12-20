@@ -176,6 +176,6 @@ internal fun rememberCardFonts(): ShareCards.CardFonts = ShareCards.CardFonts(
     serifItalic = androidx.compose.ui.text.font.FontFamily(
         org.jetbrains.compose.resources.Font(com.biblewordings.app.res.Res.font.cormorant_italic, androidx.compose.ui.text.font.FontWeight.Medium,
             androidx.compose.ui.text.font.FontStyle.Italic),
-        org.jetbrains.compose.resources.Font(com.biblewordings.app.res.Res.font.cormorant_italic, androidx.compose.ui.text.font.FontWeight.Bold,
+        org.jetbrains.compose.resources.Font(com.biblewordings.app.res.Res.font.cormorant_italic, androidx.compose.ui.text.font.FontWeight.SemiBold,
             androidx.compose.ui.text.font.FontStyle.Italic)),
 )

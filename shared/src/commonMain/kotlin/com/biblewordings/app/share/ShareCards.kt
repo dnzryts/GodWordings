@@ -203,11 +203,13 @@ object ShareCards {
             design.ink == "gold" -> gold
             else -> Color.White
         }
-        // Light letters get a thin dark outline so they stand out on any photo.
-        val outline = !darkText
-        val glow = if (darkText) Shadow(Color.White.copy(alpha = 0.55f), Offset(0f, 0f), 14f)
-            else Shadow(Color.Black.copy(alpha = 0.75f), Offset(0f, 3f), 16f)
-        val weight = if (design.bold) FontWeight.Bold else FontWeight.Medium
+        // Light letters: a light shadow plus a soft dark glow behind the text block (no heavy outline: it blurs thin letters).
+        val outline = false
+        val glow = if (darkText) Shadow(Color.White.copy(alpha = 0.5f), Offset(0f, 0f), 10f)
+            else Shadow(Color.Black.copy(alpha = 0.55f), Offset(0f, 2f), 8f)
+        // Semi-bold reads as "bold" without filling in the delicate letter shapes.
+        val weight = if (design.bold) FontWeight.SemiBold else FontWeight.Medium
+        val goldBrush = if (ink == gold) Brush.verticalGradient(listOf(Color(0xFFFFE9A8), Color(0xFFE8B84A))) else null
 
         val lettering = when {
             tamil -> "tamil"
@@ -215,16 +217,18 @@ object ShareCards {
             else -> design.lettering
         }
         val verseStyle = when (lettering) {
-            "tamil" -> TextStyle(color = ink, textAlign = TextAlign.Center, shadow = glow, fontFamily = FontFamily.Default, fontWeight = weight)
-            "script" -> TextStyle(color = ink, textAlign = TextAlign.Center, shadow = glow, fontFamily = fonts?.script ?: FontFamily.Cursive)
-            "elegant" -> TextStyle(color = ink, textAlign = TextAlign.Center, shadow = glow, fontFamily = fonts?.serifItalic ?: FontFamily.Serif,
+            "tamil" -> TextStyle(color = ink, brush = goldBrush, textAlign = TextAlign.Center, shadow = glow, fontFamily = FontFamily.Default, fontWeight = weight)
+            "script" -> TextStyle(color = ink, brush = goldBrush, textAlign = TextAlign.Center, shadow = glow, fontFamily = fonts?.script ?: FontFamily.Cursive)
+            "elegant" -> TextStyle(color = ink, brush = goldBrush, textAlign = TextAlign.Center, shadow = glow, fontFamily = fonts?.serifItalic ?: FontFamily.Serif,
                 fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontWeight = weight)
-            else -> TextStyle(color = ink, textAlign = TextAlign.Center, shadow = glow, fontFamily = FontFamily.Serif, fontWeight = weight)
+            else -> TextStyle(color = ink, brush = goldBrush, textAlign = TextAlign.Center, shadow = glow, fontFamily = FontFamily.Serif, fontWeight = weight)
         }
         val (start, min) = when (lettering) { "script" -> 92f to 44f; "elegant" -> 70f to 32f; "tamil" -> 50f to 24f; else -> 58f to 24f }
-        val refText = when (lettering) { "script" -> "~ $ref ~"; "elegant" -> "—  $ref  —"; else -> "— $ref" }
-        val refL = tm.m(refText, TextStyle(color = ink.copy(alpha = 0.95f), fontSize = 38.sp, fontWeight = FontWeight.Bold, shadow = glow,
-            textAlign = TextAlign.Center, letterSpacing = 1.5.sp, fontFamily = if (tamil) FontFamily.Default else fonts?.serif ?: FontFamily.Serif), (W - 160).toInt())
+        // The reference in refined small capitals between two thin lines (drawn below).
+        val refText = if (tamil) ref else ref.uppercase()
+        val refInk = if (ink == gold) Color(0xFFF0CD78) else ink.copy(alpha = 0.95f)
+        val refL = tm.m(refText, TextStyle(color = refInk, fontSize = (if (tamil) 32 else 34).sp, fontWeight = FontWeight.SemiBold, shadow = glow,
+            textAlign = TextAlign.Center, letterSpacing = (if (tamil) 1 else 4).sp, fontFamily = if (tamil) FontFamily.Default else fonts?.serif ?: FontFamily.Serif), (W - 360).toInt())
         val quoted = if (lettering == "script") "\"$text\"" else "“$text”"
         val main = fit(tm, quoted, verseStyle, (W - 180).toInt(), (textBottom - textTop - 34 - refL.size.height).toInt(), start, min)
 
@@ -233,9 +237,12 @@ object ShareCards {
 
         // 4. Everything on top of the background.
         CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, canvas, size) {
-            if (background != null && !darkText) {
-                // A gentle shade so white letters read well on busy photos.
-                drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.18f), 0.5f to Color.Black.copy(alpha = 0.28f), 1f to Color.Black.copy(alpha = 0.18f)))
+            if (!darkText) {
+                // A soft dark glow behind the verse, so light letters read on any photo without a heavy outline.
+                val c = Offset(W / 2f, (textTop + textBottom) / 2f)
+                drawRect(Brush.radialGradient(0f to Color.Black.copy(alpha = if (background != null) 0.42f else 0.25f),
+                    0.55f to Color.Black.copy(alpha = if (background != null) 0.22f else 0.12f), 1f to Color.Transparent,
+                    center = c, radius = W * 0.62f))
             }
             if (logo != null) {
                 // One-colour logos switch to white on dark photos and dark on light ones; colourful logos stay as they are.
@@ -259,7 +266,13 @@ object ShareCards {
                 drawText(r, topLeft = at)
             }
             outlined(main, top, if (lettering == "script") 7f else 6f)
-            outlined(refL, top + main.size.height + 34, 5f)
+            val refY = top + main.size.height + 34
+            outlined(refL, refY, 5f)
+            // Thin lines either side of the reference.
+            val lineY = refY + refL.size.height / 2f
+            val half = refL.size.width / 2f
+            drawLine(refInk.copy(alpha = 0.8f), Offset(W / 2f - half - 90f, lineY), Offset(W / 2f - half - 28f, lineY), strokeWidth = 2f)
+            drawLine(refInk.copy(alpha = 0.8f), Offset(W / 2f + half + 28f, lineY), Offset(W / 2f + half + 90f, lineY), strokeWidth = 2f)
             if (pastor != null && photoSide != "none") when (frame) {
                 "circle" -> {
                     // A round portrait: the top-centre square of the photo (where faces usually are), with a white ring.
