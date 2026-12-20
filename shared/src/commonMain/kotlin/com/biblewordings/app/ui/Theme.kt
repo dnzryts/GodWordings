@@ -70,11 +70,8 @@ private val AppShapes = Shapes(
 @Composable
 private fun appTypography(): Typography {
     fun w(weight: Int) = FontWeight(weight)
-    val res = com.biblewordings.app.res.Res.font.nunito
     val family = FontFamily(
-        listOf(400, 500, 600, 700, 800).map { wt ->
-            org.jetbrains.compose.resources.Font(res, w(wt), FontStyle.Normal, FontVariation.Settings(FontVariation.weight(wt)))
-        }
+        listOf(400, 500, 600, 700, 800).map { wt -> appFont("nunito", w(wt), FontStyle.Normal, variable = true) }
     )
     val base = Typography()
     fun TextStyle.f(weight: Int? = null) = copy(fontFamily = family, fontWeight = weight?.let { w(it) } ?: fontWeight)

@@ -169,14 +169,14 @@ private fun Thumb(selected: Boolean, onClick: () -> Unit, content: @Composable (
 /** The card's lettering: Great Vibes (script) and Cormorant Garamond (serif), OFL fonts bundled with the app. */
 @Composable
 internal fun rememberCardFonts(): ShareCards.CardFonts = ShareCards.CardFonts(
-    script = androidx.compose.ui.text.font.FontFamily(org.jetbrains.compose.resources.Font(com.biblewordings.app.res.Res.font.greatvibes)),
+    script = androidx.compose.ui.text.font.FontFamily(appFont("greatvibes")),
     serif = androidx.compose.ui.text.font.FontFamily(
-        org.jetbrains.compose.resources.Font(com.biblewordings.app.res.Res.font.cormorant, androidx.compose.ui.text.font.FontWeight.Normal),
-        org.jetbrains.compose.resources.Font(com.biblewordings.app.res.Res.font.cormorant, androidx.compose.ui.text.font.FontWeight.SemiBold),
-        org.jetbrains.compose.resources.Font(com.biblewordings.app.res.Res.font.cormorant, androidx.compose.ui.text.font.FontWeight.Bold)),
+        appFont("cormorant", androidx.compose.ui.text.font.FontWeight.Normal),
+        appFont("cormorant", androidx.compose.ui.text.font.FontWeight.SemiBold),
+        appFont("cormorant", androidx.compose.ui.text.font.FontWeight.Bold)),
     serifItalic = androidx.compose.ui.text.font.FontFamily(
-        org.jetbrains.compose.resources.Font(com.biblewordings.app.res.Res.font.cormorant_italic, androidx.compose.ui.text.font.FontWeight.Medium,
+        appFont("cormorant_italic", androidx.compose.ui.text.font.FontWeight.Medium,
             androidx.compose.ui.text.font.FontStyle.Italic),
-        org.jetbrains.compose.resources.Font(com.biblewordings.app.res.Res.font.cormorant_italic, androidx.compose.ui.text.font.FontWeight.SemiBold,
+        appFont("cormorant_italic", androidx.compose.ui.text.font.FontWeight.SemiBold,
             androidx.compose.ui.text.font.FontStyle.Italic)),
 )
