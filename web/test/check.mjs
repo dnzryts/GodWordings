@@ -4,11 +4,11 @@ import { chromium } from 'playwright';
 
 const url = process.argv[2] || 'http://localhost:8080/';
 // The CI machine has no GPU: let Chrome draw WebGL in software (test only).
-const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
+const browser = await chromium.launch({ channel: 'chromium', args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
 const page = await browser.newPage({ viewport: { width: 412, height: 860 }, deviceScaleFactor: 1 });
 const errors = [];
 page.on('console', m => { const t = `[${m.type()}] ${m.text()}`; if (m.type() === 'error' || m.type() === 'warning' || m.text().includes('BW-')) errors.push(t); console.log('CONSOLE ' + t.slice(0, 1500)); });
-page.on('pageerror', e => { errors.push(`[pageerror] ${e.message}`); console.log('PAGEERROR ' + e.message + ' ' + (e.stack || '').slice(0, 3000)); });
+page.on('pageerror', e => { errors.push(`[pageerror] ${e.message}`); console.log('PAGEERROR ' + e.name + ': ' + e.message + ' | ' + (e.stack || '').slice(0, 3000)); });
 const t0 = Date.now();
 await page.goto(url);
 let started = true;
