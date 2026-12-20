@@ -1,0 +1,9 @@
+{
+  "name": "Bible Wordings",
+  "short_name": "Bible Wordings",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#FFFDF8",
+  "theme_color": "#1B4F86",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

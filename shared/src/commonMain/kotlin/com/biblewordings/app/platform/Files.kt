@@ -1,49 +1,35 @@
 package com.biblewordings.app.platform
 
-import okio.FileSystem
-import okio.Path
-import okio.Path.Companion.toPath
-import okio.buffer
-import okio.use
-
-/** The platform file system (okio's SYSTEM on Android and iOS). */
-expect val fileSystem: FileSystem
+/** Raw storage: real files on phones, browser storage on the web. */
+internal expect object FileBackend {
+    fun exists(path: String): Boolean
+    fun read(path: String): ByteArray?
+    fun write(path: String, bytes: ByteArray)
+    fun delete(path: String)
+    fun mkdirs(path: String)
+}
 
 /** App-private storage. [dir] is set once at startup by each platform. */
 object AppFiles {
     var dir: String = ""
 
-    fun path(name: String): Path = "$dir/$name".toPath()
+    fun path(name: String): String = "$dir/$name"
 
-    fun exists(name: String) = fileSystem.exists(path(name))
+    fun exists(name: String) = FileBackend.exists(path(name))
 
-    fun read(name: String): String? = runCatching {
-        val p = path(name)
-        if (!fileSystem.exists(p)) null else fileSystem.read(p) { readUtf8() }
-    }.getOrNull()
+    fun read(name: String): String? = readBytes(name)?.decodeToString()
 
-    fun readBytes(name: String): ByteArray? = runCatching {
-        val p = path(name)
-        if (!fileSystem.exists(p)) null else fileSystem.read(p) { readByteArray() }
-    }.getOrNull()
+    fun readBytes(name: String): ByteArray? = runCatching { FileBackend.read(path(name)) }.getOrNull()
 
-    /** Writes via a temp file and an atomic move so a crash never leaves a half-written file. */
     fun write(name: String, text: String) = writeBytes(name, text.encodeToByteArray())
 
-    fun writeBytes(name: String, bytes: ByteArray) {
-        val target = path(name)
-        target.parent?.let { fileSystem.createDirectories(it) }
-        val tmp = "$dir/$name.tmp".toPath()
-        fileSystem.sink(tmp).buffer().use { it.write(bytes) }
-        fileSystem.atomicMove(tmp, target)
-    }
+    fun writeBytes(name: String, bytes: ByteArray) = FileBackend.write(path(name), bytes)
 
-    fun delete(name: String) { runCatching { fileSystem.delete(path(name), mustExist = false) } }
+    fun delete(name: String) { runCatching { FileBackend.delete(path(name)) } }
 
     /** A path for a temporary file to share (e.g. an image or PDF). */
     fun cachePath(name: String): String {
-        val d = "$dir/shared".toPath()
-        fileSystem.createDirectories(d)
+        FileBackend.mkdirs("$dir/shared")
         return "$dir/shared/$name"
     }
 }

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Bible Wordings · வேதாகம வசனங்கள்</title>
+  <meta name="description" content="Daily Bible verse with pictures, the full Bible in English and Tamil, prayer and church community.">
+  <meta name="theme-color" content="#1B4F86">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <style>
+    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #FFFDF8; }
+    #app { position: fixed; inset: 0; }
+    #bw-loading {
+      position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: linear-gradient(180deg, #1B2550, #6B4C8A 55%, #F2A07B); color: #fff; z-index: 10;
+      font: 16px system-ui, -apple-system, "Segoe UI", sans-serif; transition: opacity .4s;
+    }
+    #bw-loading img { width: 76px; height: 76px; border-radius: 18px; box-shadow: 0 8px 30px rgba(0,0,0,.3); animation: glow 2s ease-in-out infinite; }
+    #bw-loading .t { margin-top: 18px; font-size: 22px; font-weight: 600; letter-spacing: .5px; }
+    #bw-loading .s { margin-top: 6px; opacity: .85; }
+    #bw-loading .bar { margin-top: 22px; width: 160px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.25); overflow: hidden; }
+    #bw-loading .bar i { display: block; width: 40%; height: 100%; background: #FFD86B; animation: slide 1.2s ease-in-out infinite; }
+    #bw-unsupported { display: none; max-width: 320px; text-align: center; margin-top: 18px; line-height: 1.5; }
+    @keyframes glow { 50% { transform: scale(1.06); box-shadow: 0 8px 40px rgba(255,216,107,.55); } }
+    @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+  </style>
+</head>
+<body>
+  <div id="bw-loading">
+    <img src="icon.svg" alt="">
+    <div class="t">Bible Wordings</div>
+    <div class="s">“Thy word is a lamp unto my feet” · Psalm 119:105</div>
+    <div class="bar"><i></i></div>
+    <div id="bw-unsupported">This browser is too old for the web app. Please use a recent Chrome, Edge, Safari (17+) or Firefox, or install the Android app.</div>
+  </div>
+  <div id="app"></div>
+  <script>
+    // Kotlin/Wasm needs WebAssembly garbage collection (Chrome 119+, Firefox 120+, Safari 18.2+).
+    (function () {
+      var ok = typeof WebAssembly === 'object' && WebAssembly.validate &&
+        WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,95,1,120,0]));
+      if (!ok) { document.getElementById('bw-unsupported').style.display = 'block'; document.querySelector('#bw-loading .bar').style.display = 'none'; }
+      else { var s = document.createElement('script'); s.src = 'biblewordings.js'; document.body.appendChild(s); }
+    })();
+  </script>
+</body>
+</html>

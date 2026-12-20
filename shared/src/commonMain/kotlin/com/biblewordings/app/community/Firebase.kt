@@ -131,7 +131,9 @@ class FireAuth(private val cfg: FirebaseConfig, private val http: HttpClient, pr
     /** Signs in with an ID token from Google sign-in on the phone. */
     suspend fun signInWithGoogle(googleIdToken: String): Session =
         keep(call("signInWithIdp", buildJsonObject {
-            put("postBody", "id_token=$googleIdToken&providerId=google.com")
+            // The web app signs in with a Google access token ("access:<token>"); phones send an ID token.
+            put("postBody", if (googleIdToken.startsWith("access:")) "access_token=${googleIdToken.removePrefix("access:")}&providerId=google.com"
+                else "id_token=$googleIdToken&providerId=google.com")
             put("requestUri", "http://localhost")
             put("returnSecureToken", true)
             put("returnIdpCredential", true)

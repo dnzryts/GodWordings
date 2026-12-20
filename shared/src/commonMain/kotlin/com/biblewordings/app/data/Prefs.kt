@@ -1,24 +1,12 @@
 package com.biblewordings.app.data
 
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.intPreferencesKey
-import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.core.stringSetPreferencesKey
-import com.biblewordings.app.platform.AppFiles
-import okio.Path.Companion.toPath
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-/** One DataStore for the whole app; same file Android's preferencesDataStore("settings") used. */
+/** One settings store for the whole app (DataStore on phones, browser storage on the web). */
 private object Store {
-    val dataStore: DataStore<Preferences> by lazy {
-        PreferenceDataStoreFactory.createWithPath(produceFile = { (AppFiles.dir + "/datastore/settings.preferences_pb").toPath() })
-    }
+    val dataStore: SettingsStore by lazy { createSettingsStore() }
 }
 
 data class Settings(
