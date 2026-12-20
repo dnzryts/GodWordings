@@ -173,6 +173,10 @@ fun ProfileScreen(state: AppState, s: Settings, onClose: () -> Unit) {
             }
 
             HorizontalDivider()
+            SectionTitle("🎧 " + tr("Reading aloud", "சத்தமாக வாசித்தல்"))
+            ReadAloudSettings()
+
+            HorizontalDivider()
             SectionTitle(tr("Daily verse notification", "தினசரி வசன அறிவிப்பு"))
             SettingSwitch(tr("Send me today's verse", "இன்றைய வசனத்தை அனுப்பு"), s.dailyEnabled) { state.setDaily(it, s.dailyTime) }
             if (s.dailyEnabled) {

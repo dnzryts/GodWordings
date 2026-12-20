@@ -308,6 +308,13 @@ private fun Reader(
         ReadAloud.start(nb, nc, text, if (s.bible.lang == Lang.TA) "ta" else "en")
     }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { ReadAloud.stop() } }
+    // Language / version switched while listening: keep reading the same verse in the new text and voice.
+    LaunchedEffect(s.bible) {
+        if (!ReadAloud.playing) return@LaunchedEffect
+        val b = ReadAloud.book; val c = ReadAloud.chapter
+        val text = state.bible.chapter(s.bible, b, c)
+        ReadAloud.switchText(b, c, text, if (s.bible.lang == Lang.TA) "ta" else "en")
+    }
 
     Box(Modifier.fillMaxSize().background(paper.bg)) {
         Column(Modifier.fillMaxSize()) {

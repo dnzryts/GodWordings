@@ -120,8 +120,8 @@ object ReadAloud {
             val match = list.firstOrNull { it.gender == gender && !it.online } ?: list.firstOrNull { it.gender == gender }
             when {
                 match != null -> use(match.id, 1f)
-                gender == "m" -> use(null, 0.82f)
-                else -> use(null, 1.08f)
+                gender == "m" -> use(null, 0.75f)
+                else -> use(null, 1.12f)
             }
         }
     }
@@ -133,7 +133,16 @@ object ReadAloud {
         else sound(l) { v, p -> Platform.services.speak(text, l, rate, p, v) {} }
     }
 
-    private fun restartVerse() { if (playing) { session++; Platform.services.stopSpeaking(); speakCurrent(session) } }
+    /** Re-reads the current verse with the new speed/voice straight away (the new utterance replaces the old one). */
+    private fun restartVerse() { if (playing) { session++; speakCurrent(session) } }
+
+    /** The reader switched Bible language/version mid-chapter: carry on from the same verse in the new text. */
+    fun switchText(b: Int, c: Int, text: List<String>, language: String) {
+        if (!playing || b != book || c != chapter) return
+        if (text == verses && language == lang) return
+        verses = text; lang = language
+        restartVerse()
+    }
 
     var book by mutableIntStateOf(0); private set
     var chapter by mutableIntStateOf(0); private set
@@ -323,28 +332,49 @@ fun QuietPrayerScreen(minutes: Int, music: Boolean, verse: String, lang: Lang, o
     }
 }
 
-/** Little player under the Bible reader while it reads aloud: stop, speed, female/male voice, voice list. */
+/** Little player under the Bible reader while it reads aloud. Speed and voice are set in Profile. */
 @Composable
 fun ListenBar(lang: String, bg: Color, ink: Color, accent: Color) {
     if (!ReadAloud.playing) return
-    var pick by remember { mutableStateOf(false) }
-    if (pick) VoicePicker(lang) { pick = false }
     androidx.compose.material3.Surface(color = bg, shadowElevation = 8.dp, shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)) {
         Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.material3.IconButton(onClick = { ReadAloud.stop() }) {
                 androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Stop, tr("Stop", "நிறுத்து"), tint = accent)
             }
-            Text(trf("Verse {0}", "வசனம் {0}", ReadAloud.verse), color = ink, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-            val r = ReadAloud.rate
-            TextButton(onClick = { ReadAloud.nextSpeed() }) {
-                Text((if (r == r.toInt().toFloat()) "${r.toInt()}" else "$r") + "×", color = ink, fontWeight = FontWeight.Bold)
+            Text("🎧 " + trf("Reading verse {0}", "வசனம் {0} வாசிக்கப்படுகிறது", ReadAloud.verse), color = ink,
+                style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+            Text(speedLabel(ReadAloud.rate) + "  " + (if (ReadAloud.gender == "m") "♂" else "♀"), color = ink.copy(alpha = 0.7f),
+                style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(end = 8.dp))
+        }
+    }
+}
+
+fun speedLabel(r: Float) = (if (r == r.toInt().toFloat()) "${r.toInt()}" else "$r") + "×"
+
+/** Profile section: speed, female/male, and the exact voice for each language. */
+@Composable
+fun ReadAloudSettings() {
+    var pickFor by remember { mutableStateOf<String?>(null) }
+    pickFor?.let { VoicePicker(it) { pickFor = null } }
+    Text(tr("Speed", "வேகம்"), style = MaterialTheme.typography.labelLarge)
+    FlowRowCompat {
+        ReadAloud.speeds.forEach { sp -> FilterChip(ReadAloud.rate == sp, { ReadAloud.changeRate(sp) }, { Text(speedLabel(sp)) }) }
+    }
+    Text(tr("Voice", "குரல்"), style = MaterialTheme.typography.labelLarge)
+    FlowRowCompat {
+        FilterChip(ReadAloud.gender == "f", { ReadAloud.changeGender("f") }, { Text("♀ " + tr("Female", "பெண்")) })
+        FilterChip(ReadAloud.gender == "m", { ReadAloud.changeGender("m") }, { Text("♂ " + tr("Male", "ஆண்")) })
+    }
+    listOf("en" to tr("English voice", "ஆங்கிலக் குரல்"), "ta" to tr("Tamil voice", "தமிழ் குரல்")).forEach { (l, label) ->
+        ReadAloud.voiceVersion // re-read when changed
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(label)
+                Text(if (ReadAloud.chosenVoice(l).isBlank()) tr("Automatic (by Female/Male)", "தானியங்கி (பெண்/ஆண் படி)") else tr("Chosen voice", "தேர்ந்தெடுத்த குரல்"),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            TextButton(onClick = { ReadAloud.changeGender(if (ReadAloud.gender == "m") "f" else "m") }) {
-                Text(if (ReadAloud.gender == "m") "♂ " + tr("Male", "ஆண்") else "♀ " + tr("Female", "பெண்"), color = ink)
-            }
-            androidx.compose.material3.IconButton(onClick = { pick = true }) {
-                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Tune, tr("Voices", "குரல்கள்"), tint = ink)
-            }
+            TextButton(onClick = { ReadAloud.preview(l, null) }) { Text("▶ " + tr("Hear", "கேள்")) }
+            TextButton(onClick = { pickFor = l }) { Text(tr("Choose", "தேர்வு")) }
         }
     }
 }
@@ -356,29 +386,21 @@ fun VoicePicker(lang: String, onDismiss: () -> Unit) {
     val platform = LocalPlatform.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(tr("Reading voice", "வாசிக்கும் குரல்")) },
+        title = { Text(if (lang == "ta") tr("Tamil voice", "தமிழ் குரல்") else tr("English voice", "ஆங்கிலக் குரல்")) },
         text = {
             Column(Modifier.androidxVerticalScroll()) {
-                Text(tr("Speed", "வேகம்"), style = MaterialTheme.typography.labelLarge)
-                FlowRowCompat {
-                    ReadAloud.speeds.forEach { sp ->
-                        FilterChip(ReadAloud.rate == sp, { ReadAloud.changeRate(sp) }, { Text("$sp×".replace(".0×", "×")) })
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(tr("Voice", "குரல்"), style = MaterialTheme.typography.labelLarge)
-                FlowRowCompat {
-                    FilterChip(ReadAloud.gender == "f" && ReadAloud.chosenVoice(lang).isBlank(), { ReadAloud.changeGender("f") }, { Text("♀ " + tr("Female", "பெண்")) })
-                    FilterChip(ReadAloud.gender == "m" && ReadAloud.chosenVoice(lang).isBlank(), { ReadAloud.changeGender("m") }, { Text("♂ " + tr("Male", "ஆண்")) })
-                }
                 val l = list
                 when {
                     l == null -> Text("…")
                     l.isEmpty() -> Text(tr("No voices found for this language.", "இந்த மொழிக்கு குரல்கள் இல்லை."))
                     else -> {
                         Spacer(Modifier.height(6.dp))
-                        Text(tr("Or pick one (tap ▶ to hear it):", "அல்லது ஒன்றைத் தேர்ந்தெடுங்கள் (▶ தொட்டுக் கேளுங்கள்):"),
+                        Text(tr("Tap ▶ to hear a voice, then pick it:", "▶ தொட்டுக் கேட்டு, ஒன்றைத் தேர்ந்தெடுங்கள்:"),
                             style = MaterialTheme.typography.bodySmall)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.RadioButton(ReadAloud.chosenVoice(lang).isBlank(), { ReadAloud.changeGender(ReadAloud.gender) })
+                            Text(tr("Automatic (by Female/Male)", "தானியங்கி (பெண்/ஆண் படி)"), Modifier.weight(1f))
+                        }
                         l.forEachIndexed { i, v ->
                             val selected = ReadAloud.chosenVoice(lang) == v.id
                             Row(verticalAlignment = Alignment.CenterVertically) {

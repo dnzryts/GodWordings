@@ -394,6 +394,15 @@ class AndroidPlatform(private val app: Context) : PlatformServices {
                 if (ok == android.speech.tts.TextToSpeech.LANG_MISSING_DATA || ok == android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED) {
                     onDone(false); return@withTts
                 }
+                // A voice picked earlier can stick; go back to this language's own default voice.
+                runCatching {
+                    val def = t.defaultVoice?.takeIf { it.locale.language == locale.language }
+                    if (def != null) t.setVoice(def)
+                    else {
+                        t.voices?.filter { it.locale.language == locale.language && !it.isNetworkConnectionRequired }
+                            ?.minByOrNull { if (it.locale.country == locale.country) 0 else 1 }?.let { t.setVoice(it) }
+                    }
+                }
             }
             t.setSpeechRate((if (lang == "ta") 0.9f else 0.95f) * rate)
             t.setPitch(pitch)
