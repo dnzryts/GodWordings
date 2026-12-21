@@ -34,4 +34,4 @@ dependencyResolutionManagement {
 rootProject.name = "BibleWordings"
 include(":app")
 include(":shared")
-include(":web")
+include(":web-compose")

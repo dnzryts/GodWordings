@@ -67,6 +67,13 @@ service cloud.firestore {
       allow read, write: if signedIn() && me() == uid;
     }
 
+    // A church's public web page (no sign-in needed). Only what the pastor chose to publish:
+    // name, contact details, service times, verse of the day, logo. Never the join code or members.
+    match /public/{cid} {
+      allow read: if true;
+      allow write: if isPastor(cid);
+    }
+
     match /churches/{cid} {
       // Church name, city and join code (needed to find a church by its code).
       allow read: if signedIn();

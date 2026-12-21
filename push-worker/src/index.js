@@ -17,6 +17,9 @@ const FS = (pid) => `https://firestore.googleapis.com/v1/projects/${pid}/databas
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    // The web app calls this from the browser. Safe to allow any site: every call must carry a
+    // Firebase sign-in token, and the Worker only reads what that person may read.
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     if (req.method === "GET" && url.pathname === "/") return json({ ok: true, service: "godwordings-push" });
     if (req.method !== "POST" || url.pathname !== "/notify") return json({ error: "not found" }, 404);
 
@@ -45,8 +48,15 @@ export default {
   },
 };
 
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+  "Access-Control-Allow-Headers": "Authorization, Content-Type",
+  "Access-Control-Max-Age": "86400",
+};
+
 function json(o, status = 200) {
-  return new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
+  return new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", ...CORS } });
 }
 
 /** The Firebase uid inside an ID token. Not verified here: Firestore verifies the token on every read we make with it. */
