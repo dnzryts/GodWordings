@@ -4,7 +4,7 @@ import { announcements, markPlanDay, meetings, myName, planProgress, reflect, re
 import { books, dailyVerse, TOPICS, type Book, type DailyVerse } from '../../lib/bible';
 import { READING_PLANS } from '../../lib/types';
 import { useAction, useLoad } from '../../lib/use';
-import { ago, fmtDateTime, isoDate } from '../../lib/util';
+import { ago, firstName, fmtDateTime, isoDate } from '../../lib/util';
 import { useChurch } from '../../ui/church';
 import { Avatar, ErrorBox } from '../../ui/kit';
 import { greeting, Sky } from '../../ui/Sky';
@@ -32,7 +32,7 @@ export default function Today() {
         <div className="row between wrap">
           <div>
             <div style={{ opacity: .85, fontWeight: 700 }}>{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
-            <h1 style={{ fontSize: 30 }}>{greeting()}, {myName().split(' ')[0]}</h1>
+            <h1 style={{ fontSize: 30 }}>{greeting()}{firstName(myName()) ? `, ${firstName(myName())}` : ''}</h1>
           </div>
           {!pastorVerse && <button className="chip" onClick={() => setTa(!ta)}>{ta ? 'English' : 'தமிழ்'}</button>}
         </div>

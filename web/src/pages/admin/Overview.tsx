@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { allRequests, announcements, groups, meetings, members, pendingTestimonies, planProgress, reflections } from '../../lib/church';
 import { isPremium, READING_PLANS } from '../../lib/types';
 import { useLoad } from '../../lib/use';
-import { ago, fmtDateTime, isoDate } from '../../lib/util';
+import { ago, firstName, fmtDateTime, isoDate } from '../../lib/util';
 import { useChurch } from '../../ui/church';
 import { Avatar, PageHead, Spinner } from '../../ui/kit';
 
@@ -31,7 +31,7 @@ export default function Overview() {
   ];
   return (
     <>
-      <PageHead title={`Welcome, ${me.name.split(' ')[0] || 'Pastor'}`} sub={new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}>
+      <PageHead title={`Welcome, ${firstName(me.name) || 'Pastor'}`} sub={new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}>
         <Link className="btn gold" to={`${base}/announcements`}>＋ New announcement</Link>
       </PageHead>
       <div className="grid four">

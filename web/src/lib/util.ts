@@ -53,3 +53,7 @@ export const newChannel = () => 'bw_' + Array.from({ length: 24 }, () => 'abcdef
 /** Link for a shared YouTube channel ("c:UC…") or playlist ("p:PL…"). */
 export const channelUrl = (c: { key: string; url: string }) =>
   c.url || (c.key.startsWith('p:') ? `https://www.youtube.com/playlist?list=${c.key.slice(2)}` : `https://www.youtube.com/channel/${c.key.slice(2)}`);
+
+/** First name for greetings, skipping titles ("Pastor Daniel Raj" → "Daniel"). */
+export const firstName = (name: string) =>
+  name.trim().split(/\s+/).find((w) => !/^(pastor|ps\.?|rev\.?|reverend|fr\.?|father|bro\.?|brother|sis\.?|sister|dr\.?|mr\.?|mrs\.?|ms\.?)$/i.test(w)) ?? '';
