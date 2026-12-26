@@ -105,7 +105,8 @@ fun ProfileScreen(state: AppState, s: Settings, onClose: () -> Unit) {
     }
 
     fun close() { if (editing) state.saveProfile(p); onClose() }
-    fun saveEdits() { state.saveProfile(p); editing = false; platform.toast(tr("Profile saved", "சுயவிவரம் சேமிக்கப்பட்டது")) }
+    val savedMsg = tr("Profile saved", "சுயவிவரம் சேமிக்கப்பட்டது")
+    fun saveEdits() { state.saveProfile(p); editing = false; platform.toast(savedMsg) }
     PlatformBackHandler { close() }
 
     Scaffold(topBar = {
