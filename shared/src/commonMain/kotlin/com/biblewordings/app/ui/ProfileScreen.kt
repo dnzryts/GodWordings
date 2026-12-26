@@ -1,5 +1,12 @@
 package com.biblewordings.app.ui
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.CardDefaults
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.FilterChip
@@ -70,6 +77,8 @@ import com.biblewordings.app.data.Settings
 fun ProfileScreen(state: AppState, s: Settings, onClose: () -> Unit) {
     val platform = LocalPlatform.current
     var p by remember(s.profile) { mutableStateOf(s.profile) }
+    // Shows the profile; the form only while editing (straight away when there's no name yet).
+    var editing by rememberSaveable { mutableStateOf(s.profile.name.isBlank()) }
     val notes by state.notes.notes.collectAsState()
     val scope = rememberCoroutineScope()
     var picker by remember { mutableStateOf(false) }
@@ -95,54 +104,57 @@ fun ProfileScreen(state: AppState, s: Settings, onClose: () -> Unit) {
             onPicked = { h, m -> pickDaily = false; state.setDaily(true, Time.hm(h, m)) }, onDismiss = { pickDaily = false })
     }
 
-    fun close() { state.saveProfile(p); onClose() }
+    fun close() { if (editing) state.saveProfile(p); onClose() }
+    fun saveEdits() { state.saveProfile(p); editing = false; platform.toast(tr("Profile saved", "சுயவிவரம் சேமிக்கப்பட்டது")) }
     PlatformBackHandler { close() }
 
     Scaffold(topBar = {
         TopAppBar(
             title = { Text(tr("Profile & settings", "சுயவிவரம் & அமைப்புகள்")) },
             navigationIcon = { IconButton(onClick = { close() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-            actions = { TextButton(onClick = { close() }) { Text(tr("Save", "சேமி")) } },
+            actions = {
+                if (editing) TextButton(onClick = { saveEdits() }) { Text(tr("Save", "சேமி"), fontWeight = FontWeight.Bold) }
+                else TextButton(onClick = { editing = true }) {
+                    Icon(Icons.Filled.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Edit", "திருத்து"))
+                }
+            },
         )
     }) { pad ->
         Column(
             Modifier.padding(pad).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Avatar + stats
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.clickable { picker = true }) {
-                    AvatarView(s.avatar, p.name, 72.dp)
-                    Box(
-                        Modifier.align(Alignment.BottomEnd).size(24.dp).background(MaterialTheme.colorScheme.primary, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(Icons.Filled.PhotoCamera, tr("Change picture", "படத்தை மாற்று"), Modifier.size(14.dp), tint = Color.White) }
+            if (editing) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.clickable { picker = true }) {
+                        AvatarView(s.avatar, p.name, 72.dp)
+                        Box(
+                            Modifier.align(Alignment.BottomEnd).size(24.dp).background(MaterialTheme.colorScheme.primary, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(Icons.Filled.PhotoCamera, tr("Change picture", "படத்தை மாற்று"), Modifier.size(14.dp), tint = Color.White) }
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Text(tr("Edit your profile", "உங்கள் சுயவிவரத்தைத் திருத்துங்கள்"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 }
-                Spacer(Modifier.width(14.dp))
-                Column {
-                    Text(p.name.ifBlank { tr("Your name", "உங்கள் பெயர்") }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    if (p.church.isNotBlank()) Text(p.church, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SectionTitle(tr("About me", "என்னைப் பற்றி"))
+                OutlinedTextField(p.name, { p = p.copy(name = it) }, Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text(tr("Name", "பெயர்")) })
+                OutlinedTextField(p.church, { p = p.copy(church = it) }, Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text(tr("Church / Parish", "சபை / பங்கு")) })
+                OutlinedTextField(p.pastor, { p = p.copy(pastor = it) }, Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text(tr("Pastor / Father", "போதகர் / குருவானவர்")) })
+                OutlinedTextField(p.baptismDate, { p = p.copy(baptismDate = it) }, Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text(tr("Baptism date (optional)", "ஞானஸ்நான தேதி (விருப்பம்)")) })
+                OutlinedTextField(p.lifeVerse, { p = p.copy(lifeVerse = it) }, Modifier.fillMaxWidth(),
+                    label = { Text(tr("My life verse (optional)", "என் வாழ்க்கை வசனம் (விருப்பம்)")) })
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(onClick = { saveEdits() }, enabled = p.name.isNotBlank()) { Text(tr("Save profile", "சுயவிவரத்தைச் சேமி")) }
+                    if (s.profile.name.isNotBlank()) OutlinedButton(onClick = { p = s.profile; editing = false }) { Text(tr("Cancel", "ரத்து")) }
                 }
+            } else {
+                ProfileView(s, p, notes.count { it.type == NoteType.SERMON }, notes.count { it.type == NoteType.PRAYER_REQUEST && it.answered },
+                    onPhoto = { picker = true }, onEdit = { editing = true })
             }
-            Card(Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    Stat(s.favorites.size.toString(), tr("Saved verses", "சேமித்த வசனங்கள்"))
-                    Stat(notes.count { it.type == NoteType.SERMON }.toString(), tr("Sermons", "பிரசங்கங்கள்"))
-                    Stat(notes.count { it.type == NoteType.PRAYER_REQUEST && it.answered }.toString(), tr("Answered", "பதில்கள்"))
-                }
-            }
-
-            SectionTitle(tr("About me", "என்னைப் பற்றி"))
-            OutlinedTextField(p.name, { p = p.copy(name = it) }, Modifier.fillMaxWidth(), singleLine = true,
-                label = { Text(tr("Name", "பெயர்")) })
-            OutlinedTextField(p.church, { p = p.copy(church = it) }, Modifier.fillMaxWidth(), singleLine = true,
-                label = { Text(tr("Church / Parish", "சபை / பங்கு")) })
-            OutlinedTextField(p.pastor, { p = p.copy(pastor = it) }, Modifier.fillMaxWidth(), singleLine = true,
-                label = { Text(tr("Pastor / Father", "போதகர் / குருவானவர்")) })
-            OutlinedTextField(p.baptismDate, { p = p.copy(baptismDate = it) }, Modifier.fillMaxWidth(), singleLine = true,
-                label = { Text(tr("Baptism date (optional)", "ஞானஸ்நான தேதி (விருப்பம்)")) })
-            OutlinedTextField(p.lifeVerse, { p = p.copy(lifeVerse = it) }, Modifier.fillMaxWidth(),
-                label = { Text(tr("My life verse (optional)", "என் வாழ்க்கை வசனம் (விருப்பம்)")) })
 
             HorizontalDivider()
             SectionTitle(tr("Language", "மொழி"))
@@ -338,4 +350,76 @@ private fun EncryptionSetting() {
     )
     if (failed) Text(tr("Couldn't connect. Check your internet and try again.", "இணைக்க முடியவில்லை. இணையத்தைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்."),
         color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+}
+
+
+/** The saved profile, shown like a card rather than a form. */
+@Composable
+private fun ProfileView(s: Settings, p: com.biblewordings.app.data.Profile, sermons: Int, answered: Int, onPhoto: () -> Unit, onEdit: () -> Unit) {
+    val progress by com.biblewordings.app.data.ProgressRepository.state.collectAsState()
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+        Box(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF1B2550), Color(0xFF4B3F7A), Color(0xFFC77D4A))))) {
+            Column(Modifier.fillMaxWidth().padding(vertical = 22.dp, horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.clickable(onClick = onPhoto)) {
+                    Box(Modifier.border(3.dp, Color(0xFFFFD86B), CircleShape).padding(3.dp)) { AvatarView(s.avatar, p.name, 92.dp) }
+                    Box(
+                        Modifier.align(Alignment.BottomEnd).size(28.dp).background(Color(0xFFFFD86B), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Filled.PhotoCamera, tr("Change picture", "படத்தை மாற்று"), Modifier.size(16.dp), tint = Color(0xFF3A2A00)) }
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(p.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = Color.White, textAlign = TextAlign.Center)
+                if (p.church.isNotBlank()) Text("⛪ " + p.church, color = Color.White.copy(alpha = 0.85f), textAlign = TextAlign.Center)
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    HeroStat("🔥 ${progress.streak}", tr("Day streak", "நாள் தொடர்"))
+                    HeroStat("${s.favorites.size}", tr("Saved verses", "சேமித்த வசனங்கள்"))
+                    HeroStat("$sermons", tr("Sermons", "பிரசங்கங்கள்"))
+                    HeroStat("$answered", tr("Answered", "பதில்கள்"))
+                }
+            }
+        }
+    }
+    if (p.lifeVerse.isNotBlank()) {
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+            Column(Modifier.padding(18.dp)) {
+                Text(tr("MY LIFE VERSE", "என் வாழ்க்கை வசனம்"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary, letterSpacing = 1.5.sp)
+                Spacer(Modifier.height(6.dp))
+                Text("“" + p.lifeVerse.trim().trim('“', '”', '"') + "”", style = MaterialTheme.typography.titleMedium, fontStyle = FontStyle.Italic, lineHeight = 26.sp)
+            }
+        }
+    }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(vertical = 6.dp)) {
+            ProfileRow("⛪", tr("Church / Parish", "சபை / பங்கு"), p.church)
+            ProfileRow("🙏", tr("Pastor / Father", "போதகர் / குருவானவர்"), p.pastor)
+            ProfileRow("💧", tr("Baptised", "ஞானஸ்நானம்"), p.baptismDate)
+        }
+    }
+    OutlinedButton(onClick = onEdit, modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Filled.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(tr("Edit profile", "சுயவிவரத்தைத் திருத்து"))
+    }
+}
+
+@Composable
+private fun HeroStat(value: String, label: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, color = Color(0xFFFFE6A8), fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleLarge)
+        Text(label, color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun ProfileRow(icon: String, label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(38.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) { Text(icon, fontSize = 18.sp) }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value.ifBlank { tr("Not added", "சேர்க்கவில்லை") }, style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (value.isBlank()) FontWeight.Normal else FontWeight.SemiBold,
+                color = if (value.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+        }
+    }
 }
