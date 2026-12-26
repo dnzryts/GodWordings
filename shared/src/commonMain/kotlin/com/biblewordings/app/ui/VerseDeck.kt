@@ -218,7 +218,7 @@ fun AnimatedVerseCard(
             .fillMaxWidth()
             .heightIn(min = minHeight)
             .graphicsLayer { rotationY = rot; cameraDistance = 14f * density }
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(20.dp))
             .pointerInput(verse.id, item.favorite) {
                 detectTapGestures(
                     onTap = { flipped = !flipped },

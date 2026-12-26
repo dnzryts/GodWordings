@@ -115,7 +115,7 @@ fun SkyHeader(
     val glow by inf.animateFloat(0.85f, 1.1f, infiniteRepeatable(tween(4000, easing = FastOutSlowInEasing), RepeatMode.Reverse))
     val stars = remember { val r = Random(7); List(40) { Triple(r.nextFloat(), r.nextFloat() * 0.75f, r.nextFloat()) } }
 
-    Card(Modifier.fillMaxWidth().enterUp(0), shape = RoundedCornerShape(28.dp)) {
+    Card(Modifier.fillMaxWidth().enterUp(0), shape = RoundedCornerShape(20.dp)) {
         Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(look.top, look.mid, look.bottom)))) {
             Canvas(Modifier.matchParentSize()) {
                 val w = size.width; val ht = size.height
@@ -129,9 +129,10 @@ fun SkyHeader(
                 val dayF = ((h - 6f) / 12f)
                 val nightF = (((h + 24f - 18f) % 24f) / 12f)
                 val f = if (h in 6f..18f) dayF else nightF
-                val cx = w * (0.08f + 0.84f * f)
-                val cy = ht * (0.62f - 0.5f * sin(f * PI.toFloat()))
-                val r = 22.dp.toPx()
+                // Kept to the right half so it never sits on the greeting.
+                val cx = w * (0.56f + 0.34f * f)
+                val cy = ht * (0.46f - 0.26f * sin(f * PI.toFloat()))
+                val r = 17.dp.toPx()
                 if (h in 6f..18f) {
                     drawCircle(Brush.radialGradient(listOf(Color(0x88FFF1B8), Color.Transparent), Offset(cx, cy), r * 3.4f * glow), r * 3.4f * glow, Offset(cx, cy))
                     drawCircle(Brush.radialGradient(listOf(Color(0xFFFFFBEA), Color(0xFFFFD86B)), Offset(cx, cy), r), r, Offset(cx, cy))
@@ -154,21 +155,52 @@ fun SkyHeader(
                     val ang = -0.9f + k * 0.35f
                     drawLine(Color.White.copy(alpha = 0.06f), Offset(cx, cy), Offset(cx + cos(ang) * w, cy + sin(ang + 1.6f) * ht), 18.dp.toPx())
                 }
+                // A few birds gliding by in daylight
+                if (!look.night) for (k in 0 until 3) {
+                    val bx = ((drift * 1.6f + k * 0.13f) % 1f) * (w + 80.dp.toPx()) - 40.dp.toPx()
+                    val by = ht * (0.22f + 0.06f * k) + sin((drift * 40f + k) * 2f) * 3.dp.toPx()
+                    val span = (6f - k).dp.toPx()
+                    val flap = sin(drift * 300f + k * 2f) * span * 0.35f
+                    val bird = Color(0xFF233247).copy(alpha = 0.45f)
+                    drawLine(bird, Offset(bx - span, by - flap), Offset(bx, by), 1.4.dp.toPx(), StrokeCap.Round)
+                    drawLine(bird, Offset(bx, by), Offset(bx + span, by - flap), 1.4.dp.toPx(), StrokeCap.Round)
+                }
+                // Rolling hills along the bottom, two layers for depth
+                fun hill(base: Float, amp: Float, phase: Float, color: Color) {
+                    val path = androidx.compose.ui.graphics.Path()
+                    path.moveTo(0f, ht)
+                    val steps = 24
+                    for (i in 0..steps) {
+                        val x = w * i / steps
+                        path.lineTo(x, ht * base - amp * sin(i / steps.toFloat() * PI.toFloat() * 2.2f + phase))
+                    }
+                    path.lineTo(w, ht); path.close()
+                    drawPath(path, color)
+                }
+                val far = if (look.night) Color(0xFF1A2348) else lerp(look.bottom, Color(0xFF7FA77E), 0.45f)
+                val near = if (look.night) Color(0xFF111833) else lerp(look.bottom, Color(0xFF4F8A5E), 0.6f)
+                hill(0.80f, 10.dp.toPx(), 0.6f, far.copy(alpha = 0.55f))
+                hill(0.88f, 8.dp.toPx(), 2.4f, near.copy(alpha = 0.6f))
             }
-            Column(Modifier.padding(start = 20.dp, end = 16.dp, top = 18.dp, bottom = 16.dp)) {
+            Column(Modifier.padding(start = 18.dp, end = 14.dp, top = 14.dp, bottom = 12.dp)) {
                 Row(verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f)) {
                         Text(date, style = MaterialTheme.typography.labelLarge, color = look.text.copy(alpha = 0.85f))
-                        Text(greeting, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = look.text)
+                        Text(greeting, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = look.text)
                     }
                     Surface(color = Color.White.copy(alpha = 0.22f), shape = RoundedCornerShape(50), modifier = Modifier.bouncyClick(onJourney)) {
                         Text(if (streak > 0) "🔥 $streak" else "🌱", Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                             fontWeight = FontWeight.Bold, color = look.text)
                     }
                 }
-                Spacer(Modifier.height(54.dp))
+                Spacer(Modifier.height(18.dp))
+                Surface(
+                    color = Color.White.copy(alpha = if (look.night) 0.10f else 0.32f),
+                    shape = RoundedCornerShape(16.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = if (look.night) 0.14f else 0.45f)),
+                ) {
+                Column(Modifier.padding(top = 10.dp, bottom = 4.dp)) {
                 JourneyRow(progress, look.text, onStep)
-                Spacer(Modifier.height(6.dp))
                 val n = progress.todaySteps.size
                 Text(
                     when (n) {
@@ -176,9 +208,11 @@ fun SkyHeader(
                         4 -> tr("A full day with God ✨ · see my journey", "தேவனோடு முழு நாள் ✨ · என் பயணம்")
                         else -> trf("Today's journey · {0} of 4 · see my journey", "இன்றைய பயணம் · {0} / 4 · என் பயணம்", n)
                     },
-                    style = MaterialTheme.typography.labelMedium, color = look.text.copy(alpha = 0.85f),
+                    style = MaterialTheme.typography.labelSmall, color = look.text.copy(alpha = 0.85f),
                     modifier = Modifier.fillMaxWidth().bouncyClick(onJourney).padding(vertical = 4.dp), textAlign = TextAlign.Center,
                 )
+                }
+                }
             }
         }
     }
@@ -200,10 +234,10 @@ private fun JourneyRow(progress: Progress, ink: Color, onStep: (Step) -> Unit) {
     val next = Step.entries.firstOrNull { it !in done }
     val fill by animateFloatAsState(Step.entries.indexOfLast { it in done }.let { if (it < 0) 0f else it / 3f },
         spring(0.7f, Spring.StiffnessVeryLow))
-    val pulse by rememberInfiniteTransition().animateFloat(1f, 1.12f, infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse))
+    val pulse by rememberInfiniteTransition().animateFloat(1f, 1.08f, infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse))
     Box(Modifier.fillMaxWidth()) {
-        Canvas(Modifier.fillMaxWidth().height(52.dp)) {
-            val y = 26.dp.toPx()
+        Canvas(Modifier.fillMaxWidth().height(42.dp)) {
+            val y = 21.dp.toPx()
             val x0 = size.width / 8; val x1 = size.width * 7 / 8
             drawLine(ink.copy(alpha = 0.25f), Offset(x0, y), Offset(x1, y), 3.dp.toPx(), StrokeCap.Round)
             drawLine(Color(0xFFFFD86B), Offset(x0, y), Offset(x0 + (x1 - x0) * fill, y), 3.dp.toPx(), StrokeCap.Round)
@@ -214,14 +248,14 @@ private fun JourneyRow(progress: Progress, ink: Color, onStep: (Step) -> Unit) {
                 val bg by animateColorAsState(if (isDone) Color(0xFFFFD86B) else Color.White.copy(alpha = 0.25f), tween(500))
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(
-                        Modifier.size(52.dp).scale(if (st == next) pulse else 1f).clip(CircleShape).background(bg)
+                        Modifier.size(42.dp).scale(if (st == next) pulse else 1f).clip(CircleShape).background(bg)
                             .border(2.dp, if (isDone) Color(0xFFFFF3C4) else ink.copy(alpha = 0.35f), CircleShape)
                             .bouncyClick { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onStep(st) },
                         contentAlignment = Alignment.Center,
-                    ) { Text(if (isDone) "✓" else stepIcon(st), fontSize = if (isDone) 22.sp else 22.sp, fontWeight = FontWeight.Bold,
+                    ) { Text(if (isDone) "✓" else stepIcon(st), fontSize = 18.sp, fontWeight = FontWeight.Bold,
                         color = if (isDone) Color(0xFF5A3D00) else Color.Unspecified) }
-                    Spacer(Modifier.height(4.dp))
-                    Text(stepName(st), style = MaterialTheme.typography.labelMedium, color = ink, fontWeight = if (isDone) FontWeight.Bold else FontWeight.Normal)
+                    Spacer(Modifier.height(3.dp))
+                    Text(stepName(st), style = MaterialTheme.typography.labelSmall, color = ink, fontWeight = if (isDone) FontWeight.Bold else FontWeight.Normal)
                 }
             }
         }
